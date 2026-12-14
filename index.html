@@ -1,0 +1,2046 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1730">
+  <meta name="description" content="Профорієнтаційна демонстрація НТУ «ХПІ». Подивись, як автономна машинка будує карту ультразвукових вимірювань.">
+  <title>Як машинка будує карту · Електроніка, НТУ «ХПІ»</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      --page: #0b1730;
+      --panel: #112039;
+      --border: #334660;
+      --text: #eef5ff;
+      --muted: #b5c4d9;
+      --cyan: #73e6f1;
+      --gold: #ffd17a;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--text); font-size: 1rem; line-height: 1.45; }
+    .wrap { width: min(100% - 64px, 1216px); margin-inline: auto; }
+    .brand { background: #101e37; border-bottom: 1px solid var(--border); }
+    .brand .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 20px; }
+    .institution { border-left: 3px solid var(--gold); padding-left: 15px; }
+    .institution strong { display: block; max-width: 620px; line-height: 1.3; }
+    .institution span, .program span { display: block; margin-top: 3px; color: var(--muted); font-size: .88rem; }
+    .program { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .program b { color: var(--gold); font-size: 2rem; line-height: 1; }
+    main { padding-block: 30px 44px; }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 9px; font-size: clamp(2.1rem, 4.7vw, 3.65rem); letter-spacing: -.055em; line-height: 1.04; }
+    .intro { margin-bottom: 23px; max-width: 730px; color: var(--muted); }
+    .panel { border: 1px solid var(--border); border-radius: 18px; background: var(--panel); overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 13px 19px; }
+    .panel-head h2 { margin: 0; font-size: 1.09rem; }
+    .map-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+    .map-settings label, .badge { font-size: .87rem; }
+    .map-settings label { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+    .badge { line-height: 1.2; padding: 5px 8px; border: 1px solid #635a43; border-radius: 6px; color: var(--gold); }
+    button, select { min-height: 38px; border: 1px solid #465d78; border-radius: 8px; padding: 0 12px; font: inherit; font-size: .88rem; font-weight: 650; background: #1b2f4a; color: var(--text); cursor: pointer; }
+    button:hover, select:hover { background: #253d58; }
+    button:disabled { opacity: .42; cursor: default; }
+    button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    input { accent-color: var(--cyan); }
+    .map-area { display: grid; grid-template-columns: minmax(0, 1fr) 242px; border-block: 1px solid var(--border); }
+    .plot { min-width: 0; background: #0a162b; }
+    canvas { display: block; width: 100%; height: clamp(320px, 31vw, 386px); }
+    .line-plot { display: grid; gap: 7px; text-align: center; }
+    .line-plot p { margin: 0; color: var(--muted); font-size: .76rem; }
+    .line-pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; }
+    .line-pads > div { display: grid; gap: 3px; min-width: 0; padding: 6px 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+    .line-pads dt { font-size: .69rem; overflow-wrap: anywhere; }
+    .line-pads > div.current { color: var(--cyan); border-color: var(--cyan); background: #173b50; }
+    .line-pads dd { margin: 0; font-size: clamp(1.35rem, 4vh, 2.6rem); font-weight: 700; }
+    .scan { padding: 17px 16px; border-left: 1px solid var(--border); background: #101e36; }
+    .scan h3 { margin: 0 0 5px; font-size: 1rem; }
+    #phase { margin-bottom: 12px; color: var(--cyan); font-size: .9rem; min-height: 2.6em; }
+    .rays { margin: 0; }
+    .rays > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 6px; border-bottom: 1px solid #293a55; font-size: .88rem; }
+    .rays > div.current { border-color: #3b7083; color: var(--cyan); background: #173b50; }
+    .rays dt { color: var(--muted); }
+    .rays dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+    .scan small { display: block; margin-top: 12px; color: var(--muted); font-size: .82rem; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 19px; padding: 10px 19px; color: var(--muted); font-size: .86rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .key { width: 12px; height: 10px; border-radius: 2px; border: 1px solid #596a83; background: #0e1a30; }
+    .key.free { border-color: #4b859e; background: #28607a; }
+    .key.hit { border-color: #e1ae64; background: #b98048; }
+    .key.trace { height: 0; border: 0; border-top: 2px dashed #73e6f1; }
+    .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 19px; border-top: 1px solid var(--border); }
+    #play { min-width: 111px; background: var(--cyan); color: #0b2034; border-color: transparent; }
+    #play:hover { background: #a6f4fa; }
+    #live-connect { background: var(--cyan); color: #0b2034; border-color: transparent; }
+    #live-start { background: var(--cyan); color: #0b2034; border-color: transparent; }
+    #live-stop { color: #ffc2b2; border-color: #a86a60; }
+    .link-state, .key-help { color: var(--muted); font-size: .88rem; }
+    .key-help { flex-basis: 100%; margin: 2px 0 0; }
+    .key-help kbd { min-width: 24px; display: inline-block; margin-right: 3px; border: 1px solid #465d78; border-radius: 5px; padding: 1px 4px; color: var(--text); text-align: center; }
+    .calibration { flex-basis: 100%; color: var(--muted); font-size: .88rem; }
+    .calibration summary { cursor: pointer; width: fit-content; }
+    .calibration-card { margin-top: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); }
+    .calibration-card p { margin: 0 0 12px; }
+    .calibration-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+    .calibration-test { display: grid; align-content: start; gap: 6px; }
+    .calibration-test label { display: grid; gap: 5px; }
+    .calibration-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 6px 12px; margin: 10px 0 0; }
+    .calibration-profiles > div { padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px; }
+    .calibration-profiles dt { color: var(--text); font-weight: 650; }
+    .calibration-profiles dd { margin: 0; }
+    .calibration-card output { font-variant-numeric: tabular-nums; color: var(--text); }
+    .calibration-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    #cal-startup { color: var(--muted); font-size: .9rem; }
+    .calibration-card details { margin-top: 14px; }
+    .calibration-fields { display: flex; flex-wrap: wrap; gap: 8px 17px; margin-top: 8px; }
+    .calibration-fields label { display: flex; align-items: baseline; gap: 5px; }
+    .calibration input { width: 94px; padding: 6px 8px; background: var(--page); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+    .timeline { display: flex; align-items: center; gap: 10px; min-width: 147px; flex: 1; margin-left: 9px; }
+    .timeline input { min-width: 50px; width: 100%; margin: 0; cursor: pointer; }
+    #position { flex-shrink: 0; color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
+    .telemetry { margin-top: 15px; }
+    .telemetry .panel-head { align-items: baseline; }
+    .telemetry-status { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    #echo, #drive-status { margin: 0; font-size: .89rem; }
+    #echo { color: var(--cyan); }
+    #drive-status { color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 730px; border-collapse: collapse; text-align: left; font-size: .9rem; }
+    th, td { padding: 10px 12px; vertical-align: top; border-top: 1px solid var(--border); }
+    th:first-child, td:first-child { padding-left: 19px; }
+    thead th { background: #172a44; color: var(--muted); white-space: nowrap; }
+    tbody tr:first-child { background: #162944; }
+    .decision strong, .motor strong { display: block; }
+    .decision strong { color: var(--gold); }
+    .motor strong { color: var(--cyan); white-space: nowrap; }
+    .decision small, .motor small { display: block; color: var(--muted); font-size: .83rem; }
+    .step-index { width: 7%; }
+    .measurements { width: 25%; }
+    .range-values { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+    .range-values span { white-space: nowrap; }
+    .range-values b { color: var(--muted); font-weight: 500; }
+    .decision { width: 34%; }
+    .motor { width: 17%; }
+    .note { margin: 12px 2px 0; color: var(--muted); font-size: .88rem; }
+    .controller-heading { display: none; }
+    #open-display { background: #24435a; }
+    #display-state, #projection-state { margin: 0; color: var(--muted); font-size: .88rem; }
+    body[data-screen="controller"] .controller-heading { display: inline; }
+    body[data-screen="controller"] :is(.brand, h1, .intro, .map-heading, .map-area, .legend, .telemetry, .note) { display: none; }
+    body[data-screen="presentation"] .wrap { width: calc(100% - 32px); }
+    body[data-screen="presentation"] main { padding-block: 8px 10px; }
+    body[data-screen="presentation"] h1 { font-size: clamp(1.45rem, 3vh, 2.2rem); margin-bottom: 8px; }
+    body[data-screen="presentation"] :is(.intro, .transport, .map-settings label, #open-display, #display-state, .note) { display: none; }
+    body[data-screen="presentation"] canvas { height: clamp(210px, calc(100vh - 380px), 800px); }
+    body[data-screen="presentation"] .rays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 9px; }
+    body[data-screen="presentation"] .rays > div { padding: 3px; gap: 4px; font-size: .74rem; }
+    body[data-screen="presentation"] .rays dd { overflow-wrap: anywhere; }
+    body[data-screen="presentation"] .telemetry { margin-top: 8px; }
+    body[data-screen="presentation"] table { table-layout: fixed; font-size: .83rem; }
+    body[data-screen="presentation"] :is(th, td) { padding-block: 3px; }
+    body[data-screen="presentation"] .range-values { flex-wrap: nowrap; gap: 5px; overflow: hidden; }
+    body[data-screen="presentation"] :is(.decision strong, .decision small, .motor small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
+    body[data-screen="presentation"] .decision small { font-size: .75rem; }
+    @media (min-width: 821px) and (min-height: 600px) {
+      body[data-screen="presentation"] { height: 100dvh; display: flex; flex-direction: column; }
+      body[data-screen="presentation"] .brand .wrap { padding-block: 7px; }
+      body[data-screen="presentation"] main { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+      body[data-screen="presentation"] #map-panel { min-height: 0; display: flex; flex-direction: column; }
+      body[data-screen="presentation"] .map-area { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+      body[data-screen="presentation"] canvas { height: 100%; }
+      body[data-screen="presentation"] .scan { overflow: auto; padding: 9px 10px; }
+      body[data-screen="presentation"] .scan small { margin-top: 6px; }
+      body[data-screen="presentation"] #phase { margin-bottom: 5px; }
+      body[data-screen="presentation"] .panel-head { padding-block: 4px; }
+      body[data-screen="presentation"] .map-settings { margin-left: auto; }
+      body[data-screen="presentation"] .map-settings button { min-height: 26px; }
+      body[data-screen="presentation"] .legend { padding-block: 4px; }
+      body[data-screen="presentation"] .table-wrap { min-height: 204px; }
+    }
+    @media (min-width: 821px) and (min-height: 600px) and (max-height: 700px) {
+      body[data-screen="presentation"] .table-wrap { min-height: 134px; }
+      body[data-screen="presentation"] :is(.decision small, .motor small) { display: none; }
+    }
+    :fullscreen #fullscreen-display { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    @media (max-width: 820px) {
+      .wrap { width: calc(100% - 38px); }
+      .map-area { grid-template-columns: minmax(0, 1fr) 196px; }
+      .scan { padding-inline: 12px; }
+    }
+    @media (max-width: 610px) {
+      .wrap { width: calc(100% - 24px); }
+      .brand .wrap { flex-direction: column; align-items: flex-start; gap: 10px; padding-block: 14px; }
+      .program { margin-left: 17px; }
+      .map-area { grid-template-columns: 1fr; }
+      canvas { height: clamp(235px, 62vw, 315px); }
+      .scan { border-left: 0; border-top: 1px solid var(--border); }
+      #phase { min-height: 0; margin-bottom: 8px; }
+      .rays { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .rays > div { display: block; text-align: center; font-size: .83rem; padding-inline: 2px; }
+      .rays dd { text-align: center; }
+      .panel-head, .legend, .transport { padding-inline: 12px; }
+      .timeline { flex-basis: 100%; margin-left: 0; }
+      body[data-screen="presentation"] .wrap { width: calc(100% - 24px); }
+    }
+  </style>
+</head>
+<body>
+  <header class="brand">
+    <div class="wrap">
+      <div class="institution">
+        <strong>Національний технічний університет «Харківський політехнічний інститут»</strong>
+        <span>Кафедра промислової і біомедичної електроніки</span>
+      </div>
+      <div class="program">
+        <b aria-label="Спеціальність G5">G5</b>
+        <div><span>Освітня програма</span><strong>«Електроніка»</strong></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1 id="demo-title">Як машинка будує карту?</h1>
+    <p class="intro">Запусти заїзд або проходь його по кроках. Подивись, як відлуння ультразвуку з різних місць збираються в одну карту.</p>
+
+    <section class="panel" id="map-panel" aria-labelledby="map-title">
+      <header class="panel-head">
+        <h2 id="map-title"><span class="map-heading" id="scene-title">Карта, яку будує машинка</span><span class="controller-heading">Пульт керування · v3.8.12</span></h2>
+        <div class="map-settings">
+          <span class="badge" id="source-badge">Симуляція</span>
+          <label id="source-picker" hidden>Дані <select id="data-source"><option value="live">Реальна машинка</option><option value="demo">Симуляція</option></select></label>
+          <label id="arena-picker">Полігон <select id="arena"><option value="boxes">Дві коробки</option><option value="passage">Вузький прохід</option></select></label>
+          <label id="outline-picker"><input id="outline" type="checkbox"> Показати контури полігону</label>
+          <button id="open-display" type="button">Відкрити екран показу</button>
+          <button id="fullscreen-display" type="button" title="Або двічі клацніть по екрану" hidden>На весь екран</button>
+          <p id="display-state" role="status" hidden></p>
+          <p id="projection-state" role="status" hidden></p>
+        </div>
+      </header>
+      <div class="map-area">
+        <div class="plot">
+          <canvas id="map" role="img" aria-describedby="map-description">Карта відбиттів ультразвукового датчика і траєкторія машинки.</canvas>
+          <p class="sr-only" id="map-description">Клітинки карти оновлюються під час заїзду.</p>
+        </div>
+        <aside class="scan" aria-labelledby="scan-title">
+          <h3 id="scan-title">Поточне сканування</h3>
+          <p id="phase" aria-live="polite">Готова до заїзду</p>
+          <dl class="rays" id="rays" aria-label="Кут серво й відстань"></dl>
+          <div class="line-plot" id="line-plot" hidden>
+            <dl class="line-pads" aria-label="Три датчики під машинкою">
+              <div id="line-pad-4"><dt>Лівий</dt><dd id="line-value-4">—</dd></div>
+              <div id="line-pad-2"><dt>Середній</dt><dd id="line-value-2">—</dd></div>
+              <div id="line-pad-1"><dt>Правий</dt><dd id="line-value-1">—</dd></div>
+            </dl>
+            <p>1 — чорна лінія · 0 — світла поверхня</p>
+          </div>
+          <small id="coverage">Обстежено 0% клітинок</small>
+          <small id="heading" hidden></small>
+        </aside>
+      </div>
+      <div class="legend" id="map-legend" aria-label="Умовні позначення карти">
+        <span id="legend-unknown"><i class="key" aria-hidden="true"></i> Невідомо</span>
+        <span id="legend-free"><i class="key free" aria-hidden="true"></i> Імовірно вільно</span>
+        <span id="legend-obstacle"><i class="key hit" aria-hidden="true"></i> Імовірна перешкода</span>
+        <span><i class="key trace" aria-hidden="true"></i> <span id="legend-trace">Траєкторія</span></span>
+      </div>
+      <div class="transport" id="demo-controls" aria-label="Керування відтворенням заїзду">
+        <button id="play" type="button">Запустити</button>
+        <button id="next" type="button">Крок</button>
+        <button id="reset" type="button">Спочатку</button>
+        <label class="timeline">
+          <span class="sr-only">Позиція у заїзді</span>
+          <input id="timeline" type="range" min="0" max="0" step="1" value="0">
+          <output id="position" for="timeline">0 / 0</output>
+        </label>
+      </div>
+      <div class="transport" id="cal-startup" hidden>
+        <span id="cal-startup-status" role="status"></span>
+        <button id="cal-startup-folder" type="button">Обрати папку калібрування</button>
+      </div>
+      <div class="transport" id="live-controls" aria-label="Керування реальною машинкою" hidden>
+        <button id="live-connect" type="button">Під’єднати Bluetooth</button>
+        <label>Режим <select id="live-mode"><option value="auto">Авто</option><option value="manual">Ручний</option><option id="line-mode-option" value="line" disabled>По лінії</option></select></label>
+        <label>Швидкість уперед <select id="live-speed">
+          <option value="1">Низька</option>
+          <option value="2">Середня</option>
+          <option value="3" selected>Висока</option>
+        </select></label>
+        <button id="live-start" type="button" disabled>Запустити</button>
+        <button id="live-stop" type="button" disabled>Стоп</button>
+        <span class="link-state" id="live-status" role="status">Bluetooth від’єднано</span>
+        <p class="key-help" id="line-help" hidden>Машинка рухається по лінії на низькій швидкості. Траєкторія на карті розраховується за командами двигунів.</p>
+        <p class="key-help" id="key-help" hidden><kbd>↑</kbd> уперед <kbd>↓</kbd> назад <kbd>←</kbd> ліворуч <kbd>→</kbd> праворуч. <span id="key-mode-help">Відпустіть стрілку, щоб зупинити колеса.</span></p>
+        <details class="calibration">
+          <summary>Калібрування траєкторії</summary>
+          <div class="calibration-card">
+            <p>Поставте машинку на вільну ділянку й запустіть пробний маневр. Після зупинки введіть виміряний на підлозі кут або відстань. Проїзд калібрує автоматичний рух уперед для вибраної швидкості.</p>
+            <div class="calibration-tests">
+              <div class="calibration-test">
+                <button id="cal-test-left" type="button" disabled>↶ 90° ліворуч</button>
+                <label>Фактичний кут ліворуч, ° <input id="cal-measured-left" type="number" min="0.1" step="any" disabled></label>
+                <output id="cal-estimate-left" for="cal-measured-left"></output>
+              </div>
+              <div class="calibration-test">
+                <button id="cal-test-right" type="button" disabled>↷ 90° праворуч</button>
+                <label>Фактичний кут праворуч, ° <input id="cal-measured-right" type="number" min="0.1" step="any" disabled></label>
+                <output id="cal-estimate-right" for="cal-measured-right"></output>
+              </div>
+              <div class="calibration-test">
+                <button id="cal-test-autoForward" type="button" disabled>↑ 20 см уперед</button>
+                <label>Фактична відстань, см <input id="cal-measured-autoForward" type="number" min="0.1" step="any" disabled></label>
+                <output id="cal-estimate-autoForward" for="cal-measured-autoForward"></output>
+              </div>
+            </div>
+            <div class="calibration-footer">
+              <button id="cal-save" type="button" disabled>Застосувати виміри</button>
+              <span id="cal-status" role="status">Маневри доступні після під’єднання Bluetooth.</span>
+            </div>
+            <dl class="calibration-profiles" aria-label="Коефіцієнти трьох швидкостей">
+              <div><dt>Низька</dt><dd id="cal-profile-low"></dd></div>
+              <div><dt>Середня</dt><dd id="cal-profile-medium"></dd></div>
+              <div><dt>Висока</dt><dd id="cal-profile-high"></dd></div>
+            </dl>
+            <details>
+              <summary>Коефіцієнти карти</summary>
+              <div class="calibration-fields">
+                <label>Уперед вручну, см/с <input id="cal-forward" type="number" value="20" min="0.1" step="any" required></label>
+                <label>Уперед в авто, см/с <input id="cal-auto-forward" type="number" value="40" min="0.1" step="any" required></label>
+                <label>Назад, см/с <input id="cal-reverse" type="number" value="20" min="0.1" step="any" required></label>
+                <label>Ліворуч, °/с <input id="cal-left" type="number" value="225" min="0.1" step="any" required></label>
+                <label>Праворуч, °/с <input id="cal-right" type="number" value="225" min="0.1" step="any" required></label>
+                <label>Між серединами лівої та правої шин, см <input id="cal-line-track" type="number" value="14" min="1" step="any" required title="Ширина колії машинки для розрахунку траєкторії"></label>
+                <label>Множник кута дуги по лінії <input id="cal-line-arc-scale" type="number" value="0.45" min="0.1" step="any" required title="Змінює лише кут дуги на карті руху по лінії"></label>
+              </div>
+            </details>
+            <div class="calibration-footer">
+              <button id="cal-folder" type="button">Обрати папку index.html</button>
+              <span id="cal-file-status" role="status">Початкові значення цієї машинки. Оберіть папку для читання й запису calibration.json.</span>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel telemetry" aria-labelledby="telemetry-title">
+      <header class="panel-head">
+        <h2 id="telemetry-title">Журнал рішень і команд</h2>
+        <div class="telemetry-status">
+          <p id="drive-status">Привід зупинено</p>
+          <p id="echo">Очікування першого сигналу ECHO</p>
+          <button id="line-log-download" type="button" hidden>Зберегти журнал датчиків CSV</button>
+        </div>
+      </header>
+      <div class="table-wrap" role="region" aria-label="Останні рішення Arduino і команди колесам" tabindex="0">
+        <table>
+          <thead><tr><th scope="col" class="step-index">Цикл</th><th scope="col" class="measurements">Вхід · кут і відстань</th><th scope="col" class="decision">Рішення Arduino</th><th scope="col" class="motor">Лівий борт</th><th scope="col" class="motor">Правий борт</th></tr></thead>
+          <tbody id="commands"><tr><td colspan="5">Очікування команди на рух.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="note" id="demo-note">Клітинка карти — 4 × 4 см. Кут серво 90° відповідає напряму прямо. ШІМ показує команду драйверу двигунів. Положення машинки в симуляції оцінюється за тривалістю руху за калібрувальною моделлю.</p>
+    <p class="note" id="live-note" hidden>Клітинка карти — 4 × 4 см. Вікно карти рухається за машинкою. Положення й курс оцінюються за часом роботи двигунів. Проковзування коліс впливає на точність.</p>
+  </main>
+
+  <script>
+    const widthCm = 260;
+    const heightCm = 180;
+    const cellCm = 4;
+    const columns = widthCm / cellCm;
+    const rows = heightCm / cellCm;
+    const maxMapColumns = 4 * columns;
+    const sensorOffset = 7;
+    const maxRange = 180;
+    const robotRadius = 10;
+    const forwardThreshold = 30;
+    const diagonalThreshold = 19;
+    const guardDistance = 18;
+    const travelStep = 14;
+    const travelWithoutEcho = 7;
+    const retreatStep = 20;
+    const maxRetreats = 3;
+    const cmPerSecond = 20;
+    const degreesPerSecond = 90;
+    const angles = [-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90];
+    const arenas = {
+      boxes: {
+        start: { x: 38, y: 107, heading: 0 },
+        obstacles: [{ x: 102, y: 88, w: 38, h: 36 }, { x: 171, y: 38, w: 41, h: 37 }],
+      },
+      passage: {
+        start: { x: 38, y: 88, heading: 0 },
+        obstacles: [{ x: 96, y: 0, w: 32, h: 62 }, { x: 96, y: 112, w: 32, h: 68 }, { x: 181, y: 73, w: 31, h: 33 }],
+      },
+    };
+
+    const asRadians = (degrees) => degrees * Math.PI / 180;
+    const project = (origin, heading, distance) => ({
+      x: origin.x + distance * Math.cos(asRadians(heading)),
+      y: origin.y + distance * Math.sin(asRadians(heading)),
+    });
+    const sensorPosition = (pose) => project(pose, pose.heading, sensorOffset);
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+    function rectangleEdges({ x, y, w, h }) {
+      return [
+        { axis: 'x', coordinate: x, start: y, end: y + h },
+        { axis: 'x', coordinate: x + w, start: y, end: y + h },
+        { axis: 'y', coordinate: y, start: x, end: x + w },
+        { axis: 'y', coordinate: y + h, start: x, end: x + w },
+      ];
+    }
+
+    function rayDistance(edges, origin, heading) {
+      const direction = project({ x: 0, y: 0 }, heading, 1);
+      let nearest = Infinity;
+      for (const edge of edges) {
+        const along = edge.axis;
+        const across = along === 'x' ? 'y' : 'x';
+        if (Math.abs(direction[along]) < 1e-8) continue;
+        const distance = (edge.coordinate - origin[along]) / direction[along];
+        const intercept = origin[across] + distance * direction[across];
+        if (distance >= 2 && intercept >= edge.start && intercept <= edge.end) nearest = Math.min(nearest, distance);
+      }
+      return nearest <= maxRange ? nearest : null;
+    }
+
+    function measure(edges, pose, angle) {
+      const origin = sensorPosition(pose);
+      // Три промені моделюють скінченну ширину ультразвукового пучка.
+      const distances = [-6, 0, 6].map(offset => rayDistance(edges, origin, pose.heading + angle + offset));
+      const firstEcho = Math.min(...distances.map(distance => distance ?? Infinity));
+      const echoUs = Number.isFinite(firstEcho) ? Math.round(firstEcho * 58) : null;
+      return { angle, echoUs, distance: echoUs === null ? null : Math.floor(echoUs / 58) };
+    }
+
+    function cellIndex({ x, y }) {
+      const column = Math.floor(x / cellCm);
+      const row = Math.floor(y / cellCm);
+      return column >= 0 && column < columns && row >= 0 && row < rows ? row * columns + column : -1;
+    }
+
+    const worldKey = (column, row) => `${column},${row}`;
+
+    function updateMap(grid, pose, sample) {
+      if (sample.distance === null) return;
+      const sparse = grid instanceof Map;
+      const keyAt = sparse ? ({ x, y }) => worldKey(Math.floor(x / cellCm), Math.floor(y / cellCm)) : cellIndex;
+      const addScore = (key, amount) => {
+        if (!sparse) { grid[key] = clamp(grid[key] + amount, -4, 5); return; }
+        const score = clamp((grid.get(key) ?? 0) + amount, -4, 5);
+        if (score) grid.set(key, score);
+        else grid.delete(key);
+      };
+      const origin = sensorPosition(pose);
+      const heading = pose.heading + sample.angle;
+      const free = new Set();
+      for (let range = cellCm / 2; range < sample.distance - cellCm / 2; range += cellCm / 3) {
+        const cell = keyAt(project(origin, heading, range));
+        if (cell !== -1) free.add(cell);
+      }
+      const hits = new Map();
+      for (const offset of [-6, 0, 6]) {
+        const point = project(origin, heading + offset, Math.max(1, sample.distance - 0.6));
+        const cell = keyAt(point);
+        if (cell !== -1) hits.set(cell, Math.max(hits.get(cell) ?? 0, offset === 0 ? 3 : 1));
+      }
+      for (const cell of free) {
+        if (!hits.has(cell)) addScore(cell, -1);
+      }
+      for (const [cell, weight] of hits) addScore(cell, weight);
+    }
+
+    function followMap(frame, world) {
+      const view = projectionSize ?? { width: canvas.clientWidth, height: canvas.clientHeight };
+      const insetX = projectionSize ? 24 : 32;
+      const insetY = projectionSize ? 28 : 38;
+      const gridColumns = view.width > insetX && view.height > insetY
+        ? clamp(Math.floor((view.width - insetX) * rows / (view.height - insetY)), columns, maxMapColumns) : columns;
+      const gridWidth = gridColumns * cellCm;
+      const previousColumns = frame.grid.length / rows;
+      const margin = 32;
+      const follow = (position, origin, size) => {
+        if (position < origin + margin) return Math.floor((position - margin) / cellCm) * cellCm;
+        if (position > origin + size - margin) return Math.ceil((position - size + margin) / cellCm) * cellCm;
+        return origin;
+      };
+      const originX = frame.gridOrigin.x + Math.round((previousColumns - gridColumns) / 2) * cellCm;
+      const x = follow(frame.pose.x, originX, gridWidth);
+      const y = follow(frame.pose.y, frame.gridOrigin.y, heightCm);
+      if (previousColumns !== gridColumns) frame.grid = new Int8Array(rows * gridColumns);
+      frame.gridOrigin = { x, y };
+      frame.mappedCells = world.size;
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < gridColumns; column++) {
+          frame.grid[row * gridColumns + column] = world.get(worldKey(x / cellCm + column, y / cellCm + row)) ?? 0;
+        }
+      }
+    }
+
+    const distanceLabel = (distance) => distance === undefined ? '—' : distance === null ? 'Без відлуння' : `${distance} см`;
+    const motorNames = { forward: 'Уперед', back: 'Назад', stop: 'Стоп' };
+
+    function turnScore(diagonal, side) {
+      if ((side !== null && side < guardDistance) || (side === null && diagonal !== null && diagonal < 10)) return -1;
+      return 55 * (diagonal ?? forwardThreshold) + 45 * (side ?? forwardThreshold);
+    }
+
+    function sectorDistance(scan, firstAngle, lastAngle) {
+      let nearest = null;
+      for (const { angle, distance } of scan) {
+        if (angle >= firstAngle && angle <= lastAngle && distance !== null
+            && (nearest === null || distance < nearest)) nearest = distance;
+      }
+      return nearest;
+    }
+
+    function chooseMovement(scan, recovery = null, retreatCount = 0, frontClearance = forwardThreshold) {
+      const left = sectorDistance(scan, -90, -60);
+      const leftNear = sectorDistance(scan, -45, -30);
+      const front = sectorDistance(scan, -15, 15);
+      const rightNear = sectorDistance(scan, 30, 45);
+      const right = sectorDistance(scan, 60, 90);
+      if (!recovery && (front === null || front >= frontClearance)
+          && (leftNear ?? diagonalThreshold) >= diagonalThreshold && (rightNear ?? diagonalThreshold) >= diagonalThreshold) {
+        const distance = front === null ? travelWithoutEcho : travelStep;
+        const why = front === null ? 'Прямого відлуння немає.' : `${front} см прямо.`;
+        return { kind: 'advance', label: 'Рух уперед', reason: `${why} Проїхати приблизно ${distance} см і знову виміряти відстані.`, left: 'forward', right: 'forward', duration: distance / cmPerSecond };
+      }
+      const leftScore = turnScore(leftNear, left);
+      const rightScore = turnScore(rightNear, right);
+      const turnLeft = leftScore > rightScore;
+      const side = turnLeft ? left : right;
+      const diagonal = turnLeft ? leftNear : rightNear;
+      if (leftScore < 0 && rightScore < 0) {
+        if (retreatCount >= maxRetreats) {
+          return { kind: 'stop', label: 'Зупинка', reason: 'Після трьох відступів обидва боки заблоковані.', left: 'stop', right: 'stop', duration: 0 };
+        }
+        return { kind: 'reverse', label: 'Рух назад', reason: `Обидва боки заблоковані. Відступ ${retreatCount + 1} з ${maxRetreats} приблизно на ${retreatStep} см.`, left: 'back', right: 'back', duration: retreatStep / cmPerSecond };
+      }
+      const degrees = (turnLeft ? -1 : 1) * ((diagonal ?? 0) >= forwardThreshold ? 35 : 70);
+      const why = recovery === 'retreat' ? 'Після відступу з’явився просвіт для повороту.'
+        : recovery === 'guard' ? 'Спрацював захист від перешкод під час руху.'
+        : front !== null && front < frontClearance ? `Прямо ${front} см, поріг ${frontClearance} см.`
+        : 'Один із діагональних вимірів показав близьку перешкоду.';
+      return {
+        kind: 'turn', degrees,
+        label: `Поворот ${turnLeft ? 'ліворуч' : 'праворуч'} на ${Math.abs(degrees)}°`,
+        reason: `${why} У вибраному напрямку більше місця (${distanceLabel(side)} збоку, ${distanceLabel(diagonal)} під кутом).`,
+        left: turnLeft ? 'back' : 'forward', right: turnLeft ? 'forward' : 'back',
+        duration: Math.abs(degrees) / degreesPerSecond,
+      };
+    }
+
+    function fitsInArena(pose, obstacles) {
+      if (pose.x < robotRadius || pose.x > widthCm - robotRadius || pose.y < robotRadius || pose.y > heightCm - robotRadius) return false;
+      return obstacles.every(box => {
+        const x = clamp(pose.x, box.x, box.x + box.w);
+        const y = clamp(pose.y, box.y, box.y + box.h);
+        return Math.hypot(pose.x - x, pose.y - y) >= robotRadius;
+      });
+    }
+
+    function buildRun(arena) {
+      const edges = [{ x: 0, y: 0, w: widthCm, h: heightCm }, ...arena.obstacles].flatMap(rectangleEdges);
+      const grid = new Int8Array(columns * rows);
+      let pose = { ...arena.start };
+      const trace = [pose];
+      const commands = [];
+      const frames = [];
+      let recovery = null;
+      let retreatCount = 0;
+      const save = (phase, scan = [], current = null, drive = null) => frames.push({
+        phase, scan: [...scan], current, drive, pose, grid: grid.slice(), trace: [...trace], commands: commands.slice(-4).reverse(),
+      });
+      save('Готова до заїзду');
+      for (let cycle = 1; cycle <= 27; cycle += 1) {
+        const scan = [];
+        for (const angle of angles) {
+          const sample = measure(edges, pose, angle);
+          scan.push(sample);
+          updateMap(grid, pose, sample);
+          save(`Цикл ${cycle} · вимір ${scan.length} із ${angles.length}`, scan, sample);
+        }
+        const action = chooseMovement(scan, recovery, retreatCount);
+        recovery = action.kind === 'reverse' ? 'retreat' : null;
+        if (action.kind === 'reverse') retreatCount += 1;
+        if (action.kind === 'advance') retreatCount = 0;
+        commands.push({ cycle, scan, ...action });
+        save(`Цикл ${cycle} · ${action.label.toLowerCase()}`, scan, null, action);
+        if (action.kind === 'stop') {
+          save('Заїзд завершено · машинка зупинилася', scan);
+          return frames;
+        }
+
+        // Тривалість команд і калібрувальні коефіцієнти дають оцінку зміни положення.
+        if (action.kind === 'turn') {
+          pose = { ...pose, heading: (pose.heading + Math.sign(action.degrees) * action.duration * degreesPerSecond) % 360 };
+        } else {
+          const distance = action.duration * cmPerSecond * (action.kind === 'reverse' ? -1 : 1);
+          const next = { ...project(pose, pose.heading, distance), heading: pose.heading };
+          // Геометрія полігону перевіряє контакт лише в симуляторі, після видачі команди.
+          if (!fitsInArena(next, arena.obstacles)) {
+            commands.push({ cycle, scan, label: 'Симуляція зупинена', reason: 'Модель полігону зафіксувала контакт із перешкодою.', left: 'stop', right: 'stop' });
+            save('Заїзд завершено · контакт у симуляції', scan);
+            return frames;
+          }
+          pose = next;
+          trace.push(pose);
+        }
+        save(`Цикл ${cycle} · нова оцінка положення`, scan);
+      }
+      commands.push({ cycle: 27, scan: [], label: 'Кінець демонстрації', reason: 'Машинка зупиняється після 27 циклів сканування.', left: 'stop', right: 'stop' });
+      save('Заїзд завершено · підсумкова карта');
+      return frames;
+    }
+
+    const get = id => document.getElementById(id);
+    const canvas = get('map');
+    const context = canvas.getContext('2d');
+    const timeline = get('timeline');
+    const play = get('play');
+    const displayToken = new URLSearchParams(window.location.hash.slice(1)).get('display');
+    const presenting = /^[a-f0-9]{32}$/.test(displayToken ?? '');
+    const localFile = window.location.protocol === 'file:';
+    const displayOrigin = localFile ? '*' : window.location.origin;
+    const displayChannel = 'mashynka-display-v3';
+    let displayWindow = null;
+    let projectionSize = null;
+    let projectionLayoutChanged = () => drawMap(frames[index]);
+    let activeDisplayToken = '';
+    let displayReady = false;
+    let displayTimer = null;
+    const rayRows = angles.map(angle => {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const value = document.createElement('dd');
+      term.textContent = `${90 - angle}°`;
+      row.append(term, value);
+      get('rays').append(row);
+      return { row, value };
+    });
+    let arena = arenas.boxes;
+    let frames = presenting ? [{
+      phase: 'Очікування даних від пульта', pose: { x: 38, y: 90, heading: 0 }, trace: [], scan: [],
+      current: null, drive: null, grid: new Int8Array(columns * rows), commands: [],
+    }] : buildRun(arena);
+    let index = presenting ? 0 : 1;
+    let timer = null;
+
+    function drawMap(frame) {
+      if (!context || !canvas.clientWidth || !canvas.clientHeight) return;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const gridColumns = frame.grid.length / rows;
+      const gridWidth = gridColumns * cellCm;
+      const insetX = presenting ? 24 : 32;
+      const insetY = presenting ? 28 : 38;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      const scale = Math.min((width - insetX) / gridWidth, (height - insetY) / heightCm);
+      if (scale <= 0) return;
+      const x0 = (width - gridWidth * scale) / 2;
+      const y0 = (height - heightCm * scale) / 2 - 3;
+      context.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * x0, dpr * y0);
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, gridWidth, heightCm);
+      context.clip();
+      context.fillStyle = '#0e1a30';
+      context.fillRect(0, 0, gridWidth, heightCm);
+
+      frame.grid.forEach((score, cell) => {
+        if (!score) return;
+        context.fillStyle = score > 0
+          ? `rgba(232, 157, 76, ${Math.min(.78, .14 + score * .125)})`
+          : `rgba(77, 181, 215, ${Math.min(.51, .14 - score * .085)})`;
+        context.fillRect((cell % gridColumns) * cellCm, Math.floor(cell / gridColumns) * cellCm, cellCm, cellCm);
+      });
+      context.strokeStyle = '#263752';
+      context.lineWidth = 0.35;
+      context.beginPath();
+      for (let x = 0; x <= gridWidth; x += cellCm) { context.moveTo(x, 0); context.lineTo(x, heightCm); }
+      for (let y = 0; y <= heightCm; y += cellCm) { context.moveTo(0, y); context.lineTo(gridWidth, y); }
+      context.stroke();
+
+      if (frame.gridOrigin) context.translate(-frame.gridOrigin.x, -frame.gridOrigin.y);
+      if (!frame.line && get('outline').checked) {
+        context.strokeStyle = '#e3c5f9';
+        context.lineWidth = 1.3;
+        context.setLineDash([3, 2]);
+        context.strokeRect(0, 0, widthCm, heightCm);
+        for (const box of arena.obstacles) context.strokeRect(box.x, box.y, box.w, box.h);
+        context.setLineDash([]);
+      }
+
+      context.strokeStyle = '#73e6f1';
+      context.lineWidth = frame.line ? 1.35 : 1.05;
+      context.setLineDash(frame.line ? [] : [2.6, 1.9]);
+      context.beginPath();
+      frame.trace.forEach((point, number) => number === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y));
+      if (frame.trace.length) context.lineTo(frame.pose.x, frame.pose.y);
+      context.stroke();
+      context.setLineDash([]);
+
+      const active = frame.current;
+      if (active && active.distance !== null) {
+        const origin = sensorPosition(frame.pose);
+        const heading = frame.pose.heading + active.angle;
+        const hit = project(origin, heading, active.distance);
+        context.fillStyle = '#73e6f12a';
+        context.beginPath();
+        context.moveTo(origin.x, origin.y);
+        context.arc(origin.x, origin.y, active.distance, asRadians(heading - 6), asRadians(heading + 6));
+        context.closePath();
+        context.fill();
+        context.strokeStyle = '#73e6f1';
+        context.beginPath();
+        context.moveTo(origin.x, origin.y);
+        context.lineTo(hit.x, hit.y);
+        context.stroke();
+        context.fillStyle = '#ffd17a';
+        context.beginPath();
+        context.arc(hit.x, hit.y, 2.6, 0, 2 * Math.PI);
+        context.fill();
+      }
+
+      context.save();
+      context.translate(frame.pose.x, frame.pose.y);
+      context.rotate(asRadians(frame.pose.heading));
+      context.fillStyle = '#73e6f1';
+      for (const y of [-6.5, 4]) {
+        for (const x of [-5.5, 3]) context.fillRect(x, y, 4, 2.5);
+      }
+      context.fillStyle = '#264564';
+      context.strokeStyle = '#bdeff6';
+      context.lineWidth = 0.9;
+      context.fillRect(-7, -4.6, 14, 9.2);
+      context.strokeRect(-7, -4.6, 14, 9.2);
+      context.beginPath();
+      context.moveTo(8, -3);
+      context.lineTo(12, 0);
+      context.lineTo(8, 3);
+      context.closePath();
+      context.fillStyle = '#73e6f1';
+      context.fill();
+      context.restore();
+      context.restore();
+
+      context.fillStyle = '#adbed6';
+      context.font = `${11 / scale}px system-ui`;
+      context.textBaseline = 'middle';
+      context.fillText('50 см', 54, heightCm + 9 / scale);
+      context.strokeStyle = '#adbed6';
+      context.lineWidth = .7 / scale;
+      context.beginPath();
+      context.moveTo(0, heightCm + 9 / scale);
+      context.lineTo(50, heightCm + 9 / scale);
+      context.stroke();
+    }
+
+    const markupText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const markupTitle = value => markupText(value).replaceAll('"', '&quot;');
+
+    function motorMarkup(direction, directionPin, pwmPin, effort = 125) {
+      const directionLevel = direction === 'forward' ? 'HIGH' : 'LOW';
+      const pwm = { forward: 255 - effort, back: effort, stop: 0 }[direction];
+      const signal = `${directionPin} ${directionLevel} · ШІМ ${pwmPin} ${pwm}/255`;
+      return `<strong title="${markupTitle(signal)}">${markupText(motorNames[direction])}</strong><small>${markupText(signal)}</small>`;
+    }
+
+    function render() {
+      const frame = frames[index];
+      const onLine = Boolean(frame.line);
+      get('rays').hidden = onLine;
+      for (const id of ['legend-unknown', 'legend-free', 'legend-obstacle']) get(id).hidden = onLine;
+      get('line-plot').hidden = !onLine;
+      get('scene-title').textContent = onLine ? 'Траєкторія руху по лінії' : 'Карта, яку будує машинка';
+      get('legend-trace').textContent = onLine ? 'Оцінена траєкторія' : 'Траєкторія';
+      get('demo-title').textContent = onLine ? 'Як машинка тримається лінії?' : 'Як машинка будує карту?';
+      get('scan-title').textContent = onLine ? 'Рух по лінії' : 'Поточне сканування';
+      if (onLine) {
+        for (const bit of [4, 2, 1]) {
+          const detects = Boolean(frame.line.mask & bit);
+          get(`line-pad-${bit}`).classList.toggle('current', detects);
+          get(`line-value-${bit}`).textContent = frame.line.mask === null ? '—' : Number(detects);
+        }
+      }
+      timeline.max = frames.length - 1;
+      timeline.value = index;
+      timeline.setAttribute('aria-valuetext', `${index} із ${frames.length - 1}`);
+      get('position').textContent = `${index} / ${frames.length - 1}`;
+      get('next').disabled = index === frames.length - 1;
+      get('phase').textContent = frame.phase;
+      rayRows.forEach(({ row, value }, number) => {
+        const sample = frame.scan.find(reading => reading.angle === angles[number]);
+        row.classList.toggle('current', sample !== undefined && sample === frame.current);
+        value.textContent = distanceLabel(sample?.distance);
+      });
+      const mapped = frame.grid.reduce((total, score) => total + Number(score !== 0), 0);
+      get('coverage').textContent = onLine ? `Оцінка шляху · ${Math.round(frame.line.travel)} см` : frame.mappedCells === undefined
+        ? `Обстежено ${Math.round(100 * mapped / frame.grid.length)}% клітинок`
+        : `Клітинок у карті: ${frame.mappedCells} · у вікні: ${mapped}`;
+      const heading = get('heading');
+      heading.hidden = frame.mappedCells === undefined;
+      heading.textContent = `Оцінка курсу від старту · ${(Math.round(frame.pose.heading) + 360) % 360}°`;
+      get('map-description').textContent = onLine
+        ? `${frame.phase}. Траєкторія оцінена за командами колесам. Шлях близько ${Math.round(frame.line.travel)} сантиметрів.`
+        : `${frame.phase}. Обстежено ${mapped} клітинок. Положення відносно країв карти ${Math.round(frame.pose.x)} на ${Math.round(frame.pose.y)} сантиметрів.`;
+      const latest = frame.current ?? frame.scan.at(-1);
+      get('echo').textContent = onLine ? 'Керування за датчиками лінії' : latest === undefined
+        ? 'Очікування сигналу ECHO'
+        : `Останній вимір · серво ${90 - latest.angle}° · ECHO ${latest.echoUs === null ? 'відсутнє' : `${latest.echoUs} мкс`}`;
+      get('drive-status').textContent = frame.phase === 'Керування перервано' && frame.drive
+        ? 'Очікується зупинка після втрати зв’язку'
+        : frame.phase.startsWith('Гальмування ·') ? 'Заїзд триває · підготовка до об’їзду'
+        : frame.drive?.kind && frame.drive.kind !== 'stop' ? 'Подано команду на рух' : 'Привід зупинено';
+      get('commands').innerHTML = frame.commands.length ? frame.commands.map(command => {
+        const preview = presenting && command.scan.length > 3
+          ? [0, -45, 45].map(angle => command.scan.find(sample => sample.angle === angle)).filter(Boolean)
+          : command.scan;
+        const lineReading = Number.isInteger(command.lineMask)
+          ? `Лівий ${Number(Boolean(command.lineMask & 4))} · середній ${Number(Boolean(command.lineMask & 2))} · правий ${Number(Boolean(command.lineMask & 1))}` : '';
+        const readings = lineReading || preview.map(sample => `<span><b>${90 - sample.angle}°</b> · ${markupText(distanceLabel(sample.distance))}</span>`).join('');
+        const allReadings = lineReading || command.scan.map(sample => `${90 - sample.angle}° · ${distanceLabel(sample.distance)}`).join(', ');
+        const timing = Number.isFinite(command.duration) && command.duration ? ` · ${command.duration.toFixed(3).replace('.', ',')} с` : '';
+        const mappedTurn = command.mappedTurn === undefined ? '' : `На карті · ${command.mappedTurn.toFixed(1).replace('.', ',')}°`;
+        const details = presenting && mappedTurn ? `${mappedTurn} · ${command.reason}` : command.reason;
+        const extra = !presenting && mappedTurn ? `<small>${markupText(mappedTurn)}</small>` : '';
+        return `<tr><td>${markupText(command.cycle || 'Ручний')}</td><td><div class="range-values" title="${markupTitle(allReadings)}">${readings || '—'}</div></td><td class="decision" title="${markupTitle(details)}"><strong>${markupText(command.label)}${timing}</strong>${extra}<small>${markupText(details)}</small></td><td class="motor">${motorMarkup(command.left, 'D2', 'D5', command.leftEffort ?? command.effort)}</td><td class="motor">${motorMarkup(command.right, 'D4', 'D6', command.rightEffort ?? command.effort)}</td></tr>`;
+      }).join('') : '<tr><td colspan="5">Очікування команди на рух.</td></tr>';
+      drawMap(frame);
+      publishDisplay(frame);
+    }
+
+    function matchesDisplay(event, source, token) {
+      const matchingOrigin = localFile ? event.origin === 'null' || event.origin === 'file://' : event.origin === displayOrigin;
+      return source !== null && event.source === source && matchingOrigin
+        && event.data?.channel === displayChannel && event.data.token === token;
+    }
+
+    function publishDisplay(frame) {
+      if (!displayReady || !displayWindow || displayWindow.closed) return;
+      displayWindow.postMessage({
+        channel: displayChannel, token: activeDisplayToken, type: 'frame', frame,
+        source: get('source-badge').textContent, arena: get('arena').value, outline: get('outline').checked,
+      }, displayOrigin);
+    }
+
+    function displayNotice(id, text) {
+      const notice = get(id);
+      notice.textContent = text;
+      notice.hidden = !text;
+    }
+
+    function resetDisplay() {
+      window.clearInterval(displayTimer);
+      displayWindow = displayTimer = null;
+      projectionSize = null;
+      activeDisplayToken = '';
+      displayReady = false;
+      delete document.body.dataset.screen;
+      get('open-display').textContent = 'Відкрити екран показу';
+    }
+
+    function openDisplay() {
+      if (displayWindow && !displayWindow.closed) {
+        displayWindow.focus();
+        return;
+      }
+      resetDisplay();
+      activeDisplayToken = Array.from(crypto.getRandomValues(new Uint32Array(4)), number => number.toString(16).padStart(8, '0')).join('');
+      const address = new URL(window.location.href);
+      address.hash = `display=${activeDisplayToken}`;
+      displayWindow = window.open(address.href, '_blank', 'popup,width=1160,height=800');
+      if (!displayWindow) {
+        displayNotice('display-state', 'Дозвольте спливні вікна й повторіть спробу.');
+        return;
+      }
+      displayNotice('display-state', 'Відкриваємо екран показу…');
+      displayTimer = window.setInterval(() => {
+        if (!displayWindow.closed) return;
+        resetDisplay();
+        displayNotice('display-state', '');
+        projectionLayoutChanged();
+      }, 400);
+    }
+
+    function setupPresentation() {
+      document.body.dataset.screen = 'presentation';
+      document.title = 'Екран показу · Електроніка, НТУ «ХПІ»';
+      const controller = window.opener;
+      let receivedFrame = false;
+      displayNotice('projection-state', controller ? 'Очікуємо дані від пульта…' : 'Відкрийте екран показу з пульта керування.');
+      get('fullscreen-display').hidden = false;
+      window.addEventListener('message', event => {
+        if (!matchesDisplay(event, controller, displayToken) || event.data.type !== 'frame') return;
+        const { frame, source, arena: arenaName, outline } = event.data;
+        const gridColumns = frame?.grid?.length / rows;
+        if (!(frame?.grid instanceof Int8Array) || !Number.isInteger(gridColumns) || gridColumns < columns || gridColumns > maxMapColumns
+            || !Array.isArray(frame.trace) || !Array.isArray(frame.scan) || !Array.isArray(frame.commands) || !frame.pose) return;
+        frames = [frame];
+        index = 0;
+        if (Object.hasOwn(arenas, arenaName)) arena = arenas[arenaName];
+        get('outline').checked = outline === true;
+        get('source-badge').textContent = source;
+        if (!receivedFrame) displayNotice('projection-state', '');
+        receivedFrame = true;
+        render();
+      });
+      async function toggleFullscreen() {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+          if (receivedFrame) displayNotice('projection-state', '');
+        } catch (error) {
+          displayNotice('projection-state', 'Не вдалося розгорнути вікно. Спробуйте F11.');
+        }
+      }
+      get('fullscreen-display').addEventListener('click', toggleFullscreen);
+      document.addEventListener('dblclick', event => {
+        if (!event.target.closest?.('button, a')) void toggleFullscreen();
+      });
+    }
+
+    function sendViewport(type) {
+      window.opener?.postMessage({
+        channel: displayChannel, type, token: displayToken, width: canvas.clientWidth, height: canvas.clientHeight,
+      }, displayOrigin);
+    }
+
+    function pause() {
+      window.clearInterval(timer);
+      timer = null;
+      play.textContent = 'Запустити';
+    }
+
+    function seek(nextIndex) {
+      index = clamp(nextIndex, 0, frames.length - 1);
+      render();
+    }
+
+    if (presenting) {
+      setupPresentation();
+      sendViewport('ready');
+    } else {
+      get('open-display').addEventListener('click', openDisplay);
+      window.addEventListener('message', event => {
+        if (!matchesDisplay(event, displayWindow, activeDisplayToken)) return;
+        const { type, width, height } = event.data;
+        if (type === 'ready') {
+          displayReady = true;
+          document.body.dataset.screen = 'controller';
+          displayNotice('display-state', '');
+          get('open-display').textContent = 'Перейти до екрана показу';
+        } else if (type !== 'viewport' || !displayReady) return;
+        if (Number.isInteger(width) && width > 32 && width <= 32768 && Number.isInteger(height) && height > 38 && height <= 32768) {
+          if (type === 'viewport' && projectionSize?.width === width && projectionSize.height === height) return;
+          projectionSize = { width, height };
+        }
+        projectionLayoutChanged();
+      });
+      window.addEventListener('pagehide', () => {
+        displayWindow?.close();
+        resetDisplay();
+      });
+      play.addEventListener('click', () => {
+        if (timer !== null) { pause(); return; }
+        if (index === frames.length - 1) seek(0);
+        play.textContent = 'Пауза';
+        timer = window.setInterval(() => {
+          seek(index + 1);
+          if (index === frames.length - 1) pause();
+        }, 350);
+      });
+      get('next').addEventListener('click', () => { pause(); seek(index + 1); });
+      get('reset').addEventListener('click', () => { pause(); seek(0); });
+      timeline.addEventListener('input', () => { pause(); seek(Number(timeline.value)); });
+      get('arena').addEventListener('change', event => {
+        pause();
+        arena = arenas[event.target.value];
+        frames = buildRun(arena);
+        seek(0);
+      });
+      get('outline').addEventListener('change', () => render());
+    }
+    new ResizeObserver(() => {
+      if (presenting) sendViewport('viewport');
+      projectionLayoutChanged();
+    }).observe(canvas);
+    render();
+  </script>
+  <script>
+    (() => {
+      'use strict';
+
+      if (presenting) return;
+    
+      const picker = get('data-source');
+      const modeSelect = get('live-mode');
+      const lineOption = get('line-mode-option');
+      const speedSelect = get('live-speed');
+      const connectButton = get('live-connect');
+      const startButton = get('live-start');
+      const stopButton = get('live-stop');
+      const lineLogButton = get('line-log-download');
+      const status = get('live-status');
+      const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+      const stopReasons = {
+        1: 'Зупинка оператором', 2: 'Зупинка: втрачено зв’язок із комп’ютером',
+        3: 'Зупинка: проїзд і поворот заблоковані',
+        4: 'Зупинка: лінію втрачено',
+      };
+      const supported = window.isSecureContext && typeof navigator.bluetooth?.requestDevice === 'function';
+      const firmwareProtocol = 21;
+      const firmwareReleases = { 7: '3.5', 8: '3.7', 9: '3.8', 10: '3.8.1', 11: '3.8.2', 12: '3.8.3', 13: '3.8.4', 14: '3.8.5', 15: '3.8.6', 16: '3.8.7', 17: '3.8.8', 18: '3.8.9', 19: '3.8.10', 20: '3.8.11', 21: '3.8.12' };
+      const serviceId = 0xffe0;
+      const notifyId = '0000ffe1-0000-1000-8000-00805f9b34fb';
+      const writeId = '0000ffe2-0000-1000-8000-00805f9b34fb';
+      const decoder = new TextDecoder();
+      const encoder = new TextEncoder();
+      const motorModes = new Set([-90, -70, -55, -35, -20, -1, 1, 20, 35, 55, 70, 90]);
+      const keyBytes = { up: 'F', down: 'V', left: 'L', right: 'R' };
+      const firmwareRelease = firmwareReleases[firmwareProtocol];
+      const lineReferenceEfforts = [80, 90, 100];
+      const pivotReferenceEffort = 125;
+      const startModes = { auto: ['B', 0], manual: ['J', 1], line: ['T', 2] };
+      const fields = {
+        forward: get('cal-forward'), autoForward: get('cal-auto-forward'), reverse: get('cal-reverse'),
+        left: get('cal-left'), right: get('cal-right'), lineTrack: get('cal-line-track'),
+        lineArcScale: get('cal-line-arc-scale'),
+      };
+      const validCalibration = value => Number.isFinite(value) && value >= 0.1;
+      const sharedCalibration = ['left', 'right', 'reverse', 'lineTrack', 'lineArcScale'];
+      const speedRates = ['forward', 'autoForward'];
+      const speedKeys = ['low', 'medium', 'high'];
+      const defaultCalibration = {
+        left: 225, right: 225, reverse: 20, lineTrack: 14, lineArcScale: 0.45, speedIndex: 2,
+        speeds: [
+          { forward: 14, autoForward: 8 },
+          { forward: 17, autoForward: 9 },
+          { forward: 20, autoForward: 40 },
+        ],
+      };
+      const calibrationTests = ['left', 'right', 'autoForward'].map((name, code) => ({
+        name, code, target: code === 2 ? 20 : 90, unit: code === 2 ? 'см/с' : '°/с',
+        button: get(`cal-test-${name}`), measured: get(`cal-measured-${name}`),
+        estimate: get(`cal-estimate-${name}`), elapsed: 0,
+      }));
+      const saveButton = get('cal-save');
+      const measurementStatus = get('cal-status');
+      const folderButton = get('cal-folder');
+      const startupFolderNotice = get('cal-startup');
+      const startupFolderStatus = get('cal-startup-status');
+      const startupFolderButton = get('cal-startup-folder');
+      const fileStatus = get('cal-file-status');
+      const canPickFolder = typeof window.showDirectoryPicker === 'function';
+      const settingsFilename = 'calibration.json';
+      const folderAccess = { mode: 'readwrite' };
+      const speedProfiles = defaultCalibration.speeds.map(profile => ({ ...profile }));
+      const forwardSamples = speedProfiles.map(() => ({ elapsed: 0, value: '' }));
+      let preferredSpeedIndex = defaultCalibration.speedIndex;
+      let speedIndex = preferredSpeedIndex;
+      let calibration;
+      let calibrationActive = false;
+      let calibrationMessage = '';
+      let activeFolder = null;
+      let rememberedFolder = null;
+      let folderBusy = false;
+      let writeSettings = Promise.resolve();
+      let device = null;
+      let receiver = null;
+      let writer = null;
+      let ready = false;
+      let supportsLine = false;
+      let supportsLineTiming = false;
+      let supportsLinePacing = false;
+      let supportsForwardLineSteering = false;
+      let supportsSignedLineSteering = false;
+      let supportsNicheRecovery = false;
+      let autoFrontClearance = [30, 35, 40];
+      const lineLog = [];
+      const lineLogLimit = 1200;
+      let lineLogStarted = 0;
+      const pulseIntervalMs = 160;
+      let lastPulse = -Infinity;
+      let connecting = false;
+      let starting = false;
+      let ending = false;
+      let maintaining = false;
+      let holdBusy = false;
+      let repeatHold = false;
+      let controlEpoch = 0;
+      let held = '';
+      const pressedKeys = new Set();
+      let message = supported ? 'Bluetooth від’єднано' : 'Для Bluetooth відкрийте файл у Chrome або Edge.';
+      let writeTail = Promise.resolve();
+      let partialLine = '';
+      let discardLine = false;
+      let waiters = [];
+      let scanCycle = null;
+      let recoveryPending = null;
+      let retreatCount = 0;
+      let runMode = null;
+      const worldGrid = new Map();
+      let frame = emptyFrame();
+      let demo = { frames, index, outline: get('outline').checked };
+      projectionLayoutChanged = () => {
+        if (inLiveMode()) display();
+        else render();
+      };
+
+      function setSpeedFields() {
+        for (const [name, value] of Object.entries(speedProfiles[speedIndex])) fields[name].value = value;
+      }
+
+      function rememberSpeed() {
+        for (const name of Object.keys(speedProfiles[speedIndex])) {
+          const value = fields[name].valueAsNumber;
+          if (validCalibration(value)) speedProfiles[speedIndex][name] = value;
+        }
+      }
+
+      function useCalibration(settings) {
+        for (const name of sharedCalibration) fields[name].value = settings[name];
+        for (const [index, profile] of settings.speeds.entries()) {
+          for (const name of speedRates) speedProfiles[index][name] = profile[name];
+        }
+        preferredSpeedIndex = settings.speedIndex;
+        speedIndex = modeSelect.value === 'line' ? 0 : preferredSpeedIndex;
+        speedSelect.value = String(speedIndex + 1);
+        setSpeedFields();
+        for (const test of calibrationTests) {
+          test.elapsed = 0;
+          test.measured.value = '';
+        }
+        for (const sample of forwardSamples) Object.assign(sample, { elapsed: 0, value: '' });
+        calibrationMessage = '';
+      }
+
+      function parseSettings(text) {
+        const file = JSON.parse(text);
+        if (![1, 2].includes(file?.version)) return null;
+        const settings = { lineTrack: defaultCalibration.lineTrack, lineArcScale: defaultCalibration.lineArcScale, ...file };
+        if (!sharedCalibration.every(name => validCalibration(settings[name])) || settings.lineTrack < 1) return null;
+        const speeds = file.version === 1 ? file.speeds : speedKeys.map(key => file.speeds?.[key]);
+        const speedIndex = file.version === 1 ? file.speedIndex : speedKeys.indexOf(file.activeSpeed);
+        if (!Number.isInteger(speedIndex) || speedIndex < 0 || speedIndex >= speedKeys.length
+            || !Array.isArray(speeds) || speeds.length !== speedKeys.length
+            || !speeds.every(profile => speedRates.every(name => validCalibration(profile?.[name])))) return null;
+        return { ...settings, speedIndex, speeds };
+      }
+
+      async function folderPreference(folder) {
+        const db = await new Promise((resolve, reject) => {
+          const request = window.indexedDB.open('mashynka-settings-folders', 1);
+          request.onupgradeneeded = () => request.result.createObjectStore('folders');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = request.onblocked = () => reject(request.error);
+        });
+        try {
+          return await new Promise((resolve, reject) => {
+            const transaction = db.transaction('folders', folder ? 'readwrite' : 'readonly');
+            const folders = transaction.objectStore('folders');
+            const key = window.location.pathname;
+            const request = folder ? folders.put(folder, key) : folders.get(key);
+            transaction.oncomplete = () => resolve(request.result);
+            transaction.onabort = () => reject(transaction.error);
+          });
+        } finally { db.close(); }
+      }
+
+      async function loadCalibrationFolder(folder) {
+        try {
+          await folder.getFileHandle('index.html');
+        } catch (error) {
+          if (error.name === 'NotFoundError' || error.name === 'TypeMismatchError') throw Error('У вибраній папці немає index.html.');
+          throw error;
+        }
+        let file;
+        try {
+          file = await folder.getFileHandle(settingsFilename);
+        } catch (error) {
+          if (error.name !== 'NotFoundError') throw error;
+        }
+        if (file) {
+          const text = await (await file.getFile()).text();
+          let settings;
+          try { settings = parseSettings(text); } catch {}
+          if (!settings) throw Error('Перевірте формат calibration.json. Файл залишено без змін.');
+          useCalibration(settings);
+          fileStatus.textContent = 'Коефіцієнти завантажено з calibration.json.';
+        } else {
+          useCalibration(defaultCalibration);
+          fileStatus.textContent = 'Файла ще немає. Застосовано початкові значення цієї машинки.';
+        }
+        activeFolder = rememberedFolder = folder;
+      }
+
+      async function restoreCalibrationFolder() {
+        if (!canPickFolder || !window.indexedDB) return;
+        folderBusy = true;
+        display();
+        try {
+          rememberedFolder = await folderPreference();
+          if (!rememberedFolder) return;
+          if (await rememberedFolder.queryPermission(folderAccess) === 'granted') {
+            await loadCalibrationFolder(rememberedFolder);
+          } else {
+            fileStatus.textContent = 'Надайте доступ до папки, щоб прочитати calibration.json.';
+          }
+        } catch (error) {
+          rememberedFolder = null;
+          fileStatus.textContent = error?.message?.startsWith('Перевірте формат') ? error.message
+            : 'Оберіть папку index.html, щоб прочитати calibration.json.';
+        } finally {
+          folderBusy = false;
+          display();
+        }
+      }
+
+      async function chooseCalibrationFolder() {
+        if (!canPickFolder || folderBusy || movementActive() || ending) return;
+        folderBusy = true;
+        display();
+        try {
+          let folder = !activeFolder && rememberedFolder;
+          if (folder) {
+            if (await folder.requestPermission(folderAccess) !== 'granted') {
+              rememberedFolder = null;
+              fileStatus.textContent = 'Доступ не надано. Можна обрати папку знову.';
+              return;
+            }
+          } else {
+            folder = await window.showDirectoryPicker({ ...folderAccess, id: 'mashynka-calibration' });
+          }
+          await writeSettings;
+          await loadCalibrationFolder(folder);
+          try { await folderPreference(folder); }
+          catch { fileStatus.textContent += ' Після відкриття сторінки оберіть папку знову.'; }
+        } catch (error) {
+          if (error.name !== 'AbortError') {
+            if (!activeFolder) rememberedFolder = null;
+            fileStatus.textContent = `Не вдалося під’єднати папку. ${error.message}`;
+          }
+        } finally {
+          folderBusy = false;
+          display();
+        }
+      }
+
+      function saveCalibration() {
+        rememberSpeed();
+        if (Object.values(fields).some(input => !input.checkValidity() || !validCalibration(input.valueAsNumber))) {
+          fileStatus.textContent = 'Виправте числові значення в розділі «Коефіцієнти карти», щоб записати файл.';
+          return;
+        }
+        const folder = activeFolder;
+        if (!folder) {
+          fileStatus.textContent = 'Зміни діють у цьому вікні. Для запису calibration.json оберіть папку index.html.';
+          return;
+        }
+        const shared = Object.fromEntries(sharedCalibration.map(name => [name, fields[name].valueAsNumber]));
+        const speeds = Object.fromEntries(speedKeys.map((key, index) => [key, speedProfiles[index]]));
+        const settings = JSON.stringify({ version: 2, ...shared, activeSpeed: speedKeys[preferredSpeedIndex], speeds }, null, 2) + '\n';
+        fileStatus.textContent = 'Записуємо calibration.json…';
+        writeSettings = writeSettings.then(async () => {
+          let writable;
+          try {
+            const file = await folder.getFileHandle(settingsFilename, { create: true });
+            writable = await file.createWritable();
+            await writable.write(settings);
+            await writable.close();
+            fileStatus.textContent = 'Усі три швидкості збережено в calibration.json.';
+          } catch {
+            if (writable) await writable.abort().catch(() => {});
+            fileStatus.textContent = 'Запис не підтверджено. Перевірте доступ до папки та повторіть зміну.';
+          }
+        });
+      }
+
+      const formatMeasurement = (value, decimals = 2) => value.toLocaleString('uk-UA', { maximumFractionDigits: decimals });
+      const rateFromSample = (elapsed, value) => elapsed && value * 1000 / elapsed;
+      const measuredRate = test => rateFromSample(test.elapsed, test.measured.valueAsNumber);
+      const rateChanged = test => validCalibration(measuredRate(test)) && measuredRate(test) !== fields[test.name].valueAsNumber;
+      const movementActive = () => starting || runMode !== null || calibrationActive;
+
+      function pendingForwardRate(index) {
+        const sample = forwardSamples[index];
+        const rate = index === speedIndex ? measuredRate(calibrationTests[2]) : rateFromSample(sample.elapsed, Number(sample.value));
+        const saved = index === speedIndex ? fields.autoForward.valueAsNumber : speedProfiles[index].autoForward;
+        return validCalibration(rate) && rate !== saved ? rate : null;
+      }
+
+      function displayCalibration(active) {
+        const canRun = ready && inLiveMode() && !active && !connecting;
+        for (const test of calibrationTests) {
+          const rate = measuredRate(test);
+          const current = fields[test.name].valueAsNumber;
+          test.button.disabled = !canRun;
+          test.measured.disabled = !test.elapsed || active;
+          const elapsed = test.elapsed ? `${formatMeasurement(test.elapsed / 1000, 3)} с · ` : '';
+          const estimate = rateChanged(test) ? `Новий коефіцієнт ${formatMeasurement(rate)} ${test.unit}` : '';
+          const prior = validCalibration(current) ? `Зараз ${formatMeasurement(current)} ${test.unit}` : 'Вкажіть коефіцієнт';
+          test.estimate.textContent = elapsed + (estimate || prior);
+        }
+        let hasForwardChanges = false;
+        for (const [index, key] of speedKeys.entries()) {
+          const profile = speedProfiles[index];
+          const pending = pendingForwardRate(index);
+          hasForwardChanges ||= pending !== null;
+          const auto = `Авто ${formatMeasurement(profile.autoForward)} см/с`;
+          const manual = `Ручний ${formatMeasurement(profile.forward)} см/с`;
+          const draft = pending === null ? '' : ` · нове авто ${formatMeasurement(pending)} см/с`;
+          get(`cal-profile-${key}`).textContent = `${auto} · ${manual}${draft}`;
+        }
+        saveButton.disabled = active || !(hasForwardChanges || calibrationTests.slice(0, 2).some(rateChanged));
+        measurementStatus.textContent = calibrationMessage || (!ready ? 'Маневри доступні після під’єднання Bluetooth.'
+          : active ? 'Зупиніть заїзд перед калібруванням.' : 'Виберіть пробний маневр.');
+      }
+    
+      function emptyFrame() {
+        const pose = { x: 38, y: 90, heading: 0 };
+        return {
+          phase: 'Очікування початку заїзду', pose, trace: [pose], scan: [], current: null,
+          grid: new Int8Array(columns * rows), gridOrigin: { x: 0, y: 0 }, mappedCells: 0, commands: [], drive: null,
+        };
+      }
+    
+      function log(command) {
+        frame.commands = [command, ...frame.commands].slice(0, 4);
+      }
+
+      function releaseAllKeys() {
+        pressedKeys.clear();
+        held = '';
+      }
+
+      function turnDegrees(motion, seconds) {
+        return motion < 0 ? -calibration.left * seconds : calibration.right * seconds;
+      }
+
+      function nextPose(origin, motion, seconds) {
+        if (Math.abs(motion) === 1) {
+          const speed = motion < 0 ? calibration.reverse : runMode === 'auto' ? calibration.autoForward : calibration.forward;
+          return { ...origin, ...project(origin, origin.heading, motion * speed * seconds) };
+        }
+        return { ...origin, heading: (origin.heading + turnDegrees(motion, seconds)) % 360 };
+      }
+
+      function advanceLinePose(time) {
+        const { left, right, time: previousTime } = frame.line;
+        if (previousTime === null || (!left && !right)) return;
+        const elapsed = (time - previousTime) >>> 0;
+        if (elapsed === 0 || elapsed > 1100) return;
+        const seconds = elapsed / 1000;
+        let distance, angle;
+        if (supportsSignedLineSteering && left !== -right) {
+          // На дузі оцінюємо швидкість кожного борту з урахуванням напряму.
+          const boardSpeed = effort => effort < 0 ? effort * calibration.reverse / pivotReferenceEffort
+            : effort * calibration.autoForward / lineReferenceEfforts[speedIndex];
+          const leftSpeed = boardSpeed(left);
+          const rightSpeed = boardSpeed(right);
+          distance = (leftSpeed + rightSpeed) * seconds / 2;
+          angle = (leftSpeed - rightSpeed) * seconds * 180 * calibration.lineArcScale / (calibration.lineTrack * Math.PI);
+        } else {
+          const reversing = left < 0 && right < 0;
+          const speed = reversing ? calibration.reverse : calibration.autoForward;
+          const reference = reversing ? pivotReferenceEffort : lineReferenceEfforts[speedIndex];
+          const turn = left - right;
+          const turnRate = turn < 0 ? calibration.left : calibration.right;
+          const forwardSteering = supportsForwardLineSteering && left >= 0 && right >= 0;
+          distance = speed * (left + right) * seconds / (2 * reference);
+          angle = forwardSteering
+            ? turn * speed * seconds * 180 / (reference * calibration.lineTrack * Math.PI)
+            : turnRate * turn * seconds / (2 * pivotReferenceEffort);
+        }
+        const halfTurn = asRadians(angle / 2);
+        const chord = halfTurn === 0 ? distance : distance * Math.sin(halfTurn) / halfTurn;
+        const origin = frame.pose;
+        frame.pose = { ...project(origin, origin.heading + angle / 2, chord), heading: (origin.heading + angle) % 360 };
+        frame.line.travel += Math.abs(distance);
+        const lastPoint = frame.trace.at(-1);
+        if (Math.hypot(frame.pose.x - lastPoint.x, frame.pose.y - lastPoint.y) >= 1) {
+          if (frame.trace.length >= 3000) frame.trace = frame.trace.filter((_, index) => index % 2 === 0);
+          frame.trace.push(frame.pose);
+        }
+      }
+
+      function applyLine(event) {
+        const { left, right, mask, time } = event;
+        recordLineSample('вимір', time, mask, left, right);
+        advanceLinePose(time);
+        Object.assign(frame.line, { mask, time, left, right });
+        const moving = Boolean(left || right);
+        const paused = supportsLinePacing && mask !== 0 && !moving;
+        const backtracking = mask === 0 && left < 0 && right < 0;
+        const searching = (supportsForwardLineSteering || mask === 0) && moving && left === -right;
+        const gap = mask === 0 && moving && !searching && !backtracking;
+        const label = paused ? 'Пауза повільного ходу' : !moving ? 'Привід зупинено'
+          : backtracking ? 'Короткий від’їзд назад' : searching ? 'Пошук лінії' : gap ? 'Короткий провал сигналу'
+          : left < right ? 'Корекція ліворуч'
+          : right < left ? 'Корекція праворуч' : 'Рух прямо';
+        const reason = paused ? 'Пауза між імпульсами руху.' : backtracking ? 'Датчики перевіряють останню пройдену ділянку.'
+          : searching ? (left < right ? 'Розворот ліворуч на місці.' : 'Розворот праворуч на місці.')
+          : gap ? 'Попередню команду коротко утримано.' : moving ? 'Керування за нижніми датчиками.'
+          : 'Очікуємо підтвердження лінії або зупинку заїзду.';
+        frame.phase = label;
+        frame.drive = moving ? { kind: 'line' } : null;
+        const last = frame.commands[0];
+        const direction = value => value < 0 ? 'back' : value > 0 ? 'forward' : 'stop';
+        const leftDirection = direction(left), rightDirection = direction(right);
+        if (last?.lineMask !== mask || last?.label !== label
+            || last?.left !== leftDirection || last?.right !== rightDirection
+            || last?.leftEffort !== Math.abs(left) || last?.rightEffort !== Math.abs(right)) {
+          log({ cycle: 'Лінія', scan: [], lineMask: mask, label, reason, left: leftDirection, right: rightDirection,
+                leftEffort: Math.abs(left), rightEffort: Math.abs(right) });
+        }
+      }
+
+      function recordLineSample(event, time = '', mask = '', left = '', right = '', reason = '') {
+        const received = Math.round(performance.now() - lineLogStarted);
+        const sensors = mask === '' ? ['', '', ''] : [mask >> 2, (mask >> 1) & 1, mask & 1];
+        lineLog.push([event, time, received, ...sensors, left, right, reason]);
+        if (lineLog.length > lineLogLimit) lineLog.shift();
+      }
+
+      lineLogButton.addEventListener('click', () => {
+        if (!lineLog.length) return;
+        const header = 'подія,Arduino_мс,браузер_мс_від_старту,лівий_датчик,середній_датчик,правий_датчик,лівий_борт,правий_борт,код_зупинки';
+        const csv = [header, ...lineLog.map(row => row.join(','))].join('\r\n');
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(new Blob(['\ufeff', csv, '\r\n'], { type: 'text/csv;charset=utf-8' }));
+        link.href = url;
+        link.download = 'mashynka-line-log.csv';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    
+      function applyEvent(event) {
+        if (event.kind === 'begin') {
+          worldGrid.clear();
+          frame = emptyFrame();
+          scanCycle = null;
+          recoveryPending = null;
+          retreatCount = 0;
+          runMode = event.mode === 2 ? 'line' : event.mode === 1 ? 'manual' : 'auto';
+          if (runMode === 'line') {
+            frame.line = { mask: null, time: null, left: 0, right: 0, travel: 0 };
+            lineLog.length = 0;
+            lineLogStarted = performance.now();
+            recordLineSample('старт', event.time);
+          }
+          frame.phase = runMode === 'line' ? 'Очікування сигналів датчиків'
+            : runMode === 'auto' ? 'Авто · сканування на місці' : 'Ручний · очікування клавіші';
+          return;
+        }
+        if (event.kind === 'end') {
+          if (runMode === 'line') {
+            advanceLinePose(event.time);
+            recordLineSample('стоп', event.time, '', 0, 0, event.reason);
+          }
+          maintaining = false;
+          ending = false;
+          releaseAllKeys();
+          frame.drive = null;
+          frame.current = null;
+          if (runMode !== null) {
+            const label = stopReasons[event.reason];
+            frame.phase = label;
+            const reason = event.reason === 3 && retreatCount >= maxRetreats
+              ? 'Після трьох відступів обидва боки заблоковані.' : 'На обидва борти подано команду зупинки.';
+            log({ cycle: runMode === 'line' ? 'Лінія' : scanCycle, scan: [...frame.scan], lineMask: frame.line?.mask,
+                  kind: 'stop', label, reason, left: 'stop', right: 'stop' });
+          }
+          runMode = null;
+          return;
+        }
+        if (runMode === null) return;
+        if (runMode === 'line') {
+          if (event.kind === 'line') applyLine(event);
+          return;
+        }
+        if (event.kind === 'mode') {
+          runMode = event.mode === 1 ? 'manual' : 'auto';
+          scanCycle = null;
+          recoveryPending = null;
+          retreatCount = 0;
+          frame.scan = [];
+          frame.current = null;
+          frame.phase = runMode === 'manual' ? 'Ручне перехоплення · керування стрілками' : 'Авто · сканування після ручного керування';
+          return;
+        }
+        if (event.kind === 'guard') {
+          const manual = runMode === 'manual';
+          const label = manual ? 'Рух уперед заблоковано' : 'Гальмування перед об’їздом';
+          const sample = { angle: event.angle, echoUs: event.echoUs, distance: Math.floor(event.echoUs / 58) };
+          if (!manual) recoveryPending = 'guard';
+          frame.current = sample;
+          frame.phase = manual ? `Попереду ${sample.distance} см · уперед заблоковано` : 'Гальмування · готується сканування для повороту';
+          updateMap(worldGrid, frame.pose, sample);
+          const reason = manual ? `Попереду ${sample.distance} см. Доступні задній хід і повороти.`
+            : `У передньому секторі ${sample.distance} см. Заїзд триває: сканування, потім поворот або відступ.`;
+          log({ cycle: manual ? 0 : event.cycle, scan: [sample], kind: 'stop', label, reason, left: 'stop', right: 'stop' });
+          return;
+        }
+        if (event.kind === 'echo') {
+          if (event.cycle !== scanCycle) {
+            scanCycle = event.cycle;
+            frame.scan = [];
+          }
+          const sample = { angle: event.angle, echoUs: event.echoUs || null,
+                           distance: event.echoUs ? Math.floor(event.echoUs / 58) : null };
+          frame.scan = [...frame.scan.filter(item => item.angle !== sample.angle), sample];
+          frame.current = sample;
+          updateMap(worldGrid, frame.pose, sample);
+          if (runMode === 'auto') frame.phase = frame.drive?.motion === 1
+            ? 'Повільний рух · сканування на ходу'
+            : `Цикл ${event.cycle} · вимір ${frame.scan.length} із ${angles.length}`;
+          else if (!frame.drive && !frame.phase.startsWith('Попереду ')) frame.phase = 'Ручний · вимір прямо';
+          return;
+        }
+        if (event.kind === 'drive') {
+          const code = event.motion;
+          const turning = Math.abs(code) > 1;
+          const kind = turning ? 'turn' : code === -1 ? 'reverse' : 'advance';
+          const label = code === 1 ? 'Рух уперед' : code === -1 ? 'Рух назад' : `Поворот ${code < 0 ? 'ліворуч' : 'праворуч'}`;
+          const input = frame.scan.map(sample => `${90 - sample.angle}° · ${distanceLabel(sample.distance)}`).join(', ');
+          const evaluated = runMode === 'auto' && !supportsNicheRecovery && frame.scan.length === angles.length
+            ? chooseMovement(frame.scan, recoveryPending, retreatCount, autoFrontClearance[speedIndex]) : null;
+          recoveryPending = null;
+          if (runMode === 'auto' && code === -1) retreatCount += 1;
+          const explained = evaluated?.kind === kind && (!turning || code === evaluated.degrees);
+          const reason = runMode === 'manual' ? 'Команда зі стрілки клавіатури.'
+            : code === 1 ? 'Обрано повільний рух уперед зі скануванням на ходу.'
+            : supportsNicheRecovery && code === -1 ? 'Відступ для повторного огляду й вибору виходу.'
+            : explained ? evaluated.reason : `Arduino видала команду. Отримані виміри: ${input || '—'}.`;
+          const drive = {
+            cycle: event.cycle, scan: [...frame.scan], kind,
+            label: runMode === 'auto' && turning ? `${label} · задано ${Math.abs(code)}°` : label,
+            reason, duration: event.duration / 1000, effort: event.effort, motion: code,
+            startPose: frame.pose,
+            left: code < 0 ? 'back' : 'forward', right: code === -1 || code > 1 ? 'back' : 'forward',
+          };
+          frame.current = null;
+          frame.phase = drive.label;
+          frame.drive = drive;
+          log(runMode === 'manual' ? { ...drive, cycle: 0 } : drive);
+          return;
+        }
+        if (event.kind === 'progress') {
+          if (frame.drive?.motion === event.motion && frame.drive.cycle === event.cycle) {
+            frame.pose = nextPose(frame.drive.startPose, event.motion, event.duration / 1000);
+            frame.current = null;
+          }
+          return;
+        }
+        if (event.kind === 'moved') {
+          const drive = frame.drive;
+          if (drive?.motion !== event.motion || drive.cycle !== event.cycle) return;
+          const seconds = event.duration / 1000;
+          const kind = event.motion;
+          frame.pose = nextPose(drive.startPose, kind, seconds);
+          if (Math.abs(kind) === 1) frame.trace.push(frame.pose);
+          if (runMode === 'auto') {
+            if (kind === -1 && seconds >= drive.duration) recoveryPending = 'retreat';
+            if (kind === 1 && seconds >= 1) retreatCount = 0;
+          }
+          frame.commands[0].duration = seconds;
+          if (Math.abs(kind) > 1) frame.commands[0].mappedTurn = Math.abs(turnDegrees(kind, seconds));
+          frame.current = null;
+          frame.drive = null;
+          frame.phase = 'Привід зупинено · положення оновлено';
+        }
+      }
+    
+      function inLiveMode() { return picker.value === 'live'; }
+    
+      function display() {
+        const active = movementActive() || ending;
+        const settingsLocked = active || folderBusy;
+        status.textContent = message;
+        connectButton.disabled = !supported || !activeFolder || connecting || ending;
+        connectButton.textContent = ready ? 'Від’єднати Bluetooth' : 'Під’єднати Bluetooth';
+        startButton.disabled = !ready || !activeFolder || !inLiveMode() || settingsLocked || connecting;
+        stopButton.disabled = !ready || !active || ending;
+        modeSelect.disabled = active;
+        lineOption.disabled = !supportsLine;
+        speedSelect.disabled = settingsLocked || modeSelect.value === 'line';
+        folderButton.disabled = !canPickFolder || settingsLocked;
+        startupFolderNotice.hidden = Boolean(activeFolder) || (!canPickFolder && !inLiveMode());
+        startupFolderButton.disabled = !canPickFolder || settingsLocked;
+        const startupPrompt = folderBusy ? 'Перевіряємо папку калібрування…' : rememberedFolder
+          ? 'Підтвердьте доступ до збереженої папки перед під’єднанням машинки.'
+          : 'Для під’єднання машинки потрібна папка калібрування. ' + fileStatus.textContent;
+        if (startupFolderStatus.textContent !== startupPrompt) startupFolderStatus.textContent = startupPrompt;
+        startupFolderButton.textContent = rememberedFolder ? 'Підтвердити доступ' : 'Обрати папку калібрування';
+        for (const input of Object.values(fields)) input.disabled = settingsLocked;
+        displayCalibration(settingsLocked);
+        get('key-help').hidden = modeSelect.value === 'line';
+        get('line-help').hidden = modeSelect.value !== 'line';
+        lineLogButton.hidden = !inLiveMode() || !lineLog.length;
+        get('key-mode-help').textContent = modeSelect.value === 'auto'
+          ? runMode === 'manual' ? 'Ручне перехоплення. Автоматика повертається приблизно за секунду після відпускання всіх стрілок.'
+            : 'Під час автозаїзду стрілки тимчасово перехоплюють керування.'
+          : 'Відпустіть стрілку, щоб зупинити колеса.';
+        if (inLiveMode()) {
+          followMap(frame, worldGrid);
+          frames = [frame];
+          index = 0;
+          render();
+        }
+      }
+    
+      function closeLink(notice) {
+        const wasActive = runMode !== null || starting;
+        if (runMode === 'line') recordLineSample('зв’язок перервано');
+        const linked = device;
+        controlEpoch += 1;
+        maintaining = connecting = starting = ending = ready = holdBusy = repeatHold = false;
+        supportsLine = false;
+        supportsLineTiming = false;
+        supportsLinePacing = false;
+        supportsForwardLineSteering = false;
+        supportsSignedLineSteering = false;
+        supportsNicheRecovery = false;
+        if (modeSelect.value === 'line') {
+          modeSelect.value = 'auto';
+          setActiveSpeed(preferredSpeedIndex);
+        }
+        if (calibrationActive) calibrationMessage = 'Маневр перервано. Після під’єднання повторіть вимір.';
+        calibrationActive = false;
+        releaseAllKeys();
+        partialLine = '';
+        discardLine = false;
+        runMode = null;
+        scanCycle = null;
+        for (const waiter of waiters) waiter.reject(Error(notice));
+        waiters = [];
+        receiver?.removeEventListener('characteristicvaluechanged', onNotification);
+        linked?.removeEventListener('gattserverdisconnected', onDisconnected);
+        receiver = writer = device = null;
+        linked?.gatt.disconnect();
+        writeTail = Promise.resolve();
+        message = notice;
+        if (wasActive) frame.phase = 'Керування перервано';
+        display();
+      }
+    
+      function onDisconnected(event) {
+        if (event.target === device) closeLink('Bluetooth від’єднано. Під’єднайте машинку знову.');
+      }
+    
+      function parseLine(line) {
+        const hello = /^R,(\d{1,3})$/.exec(line);
+        if (hello) return { kind: 'hello', version: Number(hello[1]) };
+        const [type, ...fields] = line.split(',');
+        if (!fields.every(field => /^-?\d{1,10}$/.test(field))) return null;
+        const [time, cycle, what, value, duration] = fields.map(Number);
+        if (time < 0 || time > 0xffffffff) return null;
+        if (type === 'K' && fields.length === 4 && calibrationTests[cycle]
+            && what >= 0 && what <= 5000 && [0, 1, 2, 4].includes(value)) {
+          return { kind: 'calibration', test: cycle, elapsed: what, result: value };
+        }
+        if ((type === 'B' || type === 'T') && fields.length === 2 && (cycle === 0 || cycle === 1 || (type === 'B' && cycle === 2))) {
+          return { kind: type === 'B' ? 'begin' : 'mode', mode: cycle, time };
+        }
+        if (type === 'Y' && fields.length === 4 && cycle >= 0 && cycle <= 7
+            && Math.abs(what) <= 100 && Math.abs(value) <= 100) {
+          return { kind: 'line', time, mask: cycle, left: what, right: value };
+        }
+        if (type === 'X' && fields.length === 2 && Object.hasOwn(stopReasons, cycle)) return { kind: 'end', time, reason: cycle };
+        if (cycle < 0 || cycle > 0xffffffff) return null;
+        const clearance = Math.abs(what) <= 15 && runMode === 'auto' ? autoFrontClearance[speedIndex] : guardDistance;
+        if (type === 'G' && fields.length === 4 && angles.includes(what) && Math.abs(what) <= 45
+            && value >= 116 && value < clearance * 58) {
+          return { kind: 'guard', cycle, angle: what, echoUs: value };
+        }
+        if (type === 'E' && fields.length === 4 && angles.includes(what) && value >= 0 && value <= 10440) {
+          return { kind: 'echo', cycle, angle: what, echoUs: value };
+        }
+        if (!motorModes.has(what)) return null;
+        if (type === 'D' && fields.length === 5 && value >= 1 && value <= 255 && duration >= 0) {
+          return { kind: 'drive', cycle, motion: what, effort: value, duration };
+        }
+        if ((type === 'M' || type === 'P') && fields.length === 4 && value >= 0 && value <= 0xffffffff) {
+          return { kind: type === 'M' ? 'moved' : 'progress', cycle, motion: what, duration: value };
+        }
+        return null;
+      }
+    
+      function onNotification(event) {
+        if (event.target !== receiver) return;
+        const packet = decoder.decode(event.target.value);
+        let redraw = false;
+        for (const char of packet) {
+          if (char === '\n') {
+            const record = discardLine ? null : parseLine(partialLine.trim());
+            partialLine = '';
+            discardLine = false;
+            if (!record) continue;
+            for (const waiter of waiters) if (waiter.matches(record)) waiter.resolve(record);
+            if (ready && record.kind !== 'hello' && record.kind !== 'calibration') {
+              applyEvent(record);
+              redraw = true;
+            }
+          } else if (!discardLine) {
+            if (partialLine.length === 80) discardLine = true;
+            else partialLine += char;
+          }
+        }
+        if (redraw) {
+          // Сповіщення BLE підтримують зв’язок, коли браузер уповільнює фоновий таймер.
+          if (performance.now() - lastPulse >= pulseIntervalMs) pulse();
+          display();
+        }
+      }
+    
+      async function exchange(send, matches, timeout = 1400) {
+        let timer;
+        const ticket = { matches };
+        const result = new Promise((resolve, reject) => {
+          Object.assign(ticket, { resolve, reject });
+          timer = window.setTimeout(() => reject(Error('Arduino не відповіла вчасно.')), timeout);
+        });
+        waiters.push(ticket);
+        try {
+          const [, reply] = await Promise.all([send(), result]);
+          return reply;
+        } finally {
+          window.clearTimeout(timer);
+          waiters = waiters.filter(item => item !== ticket);
+        }
+      }
+    
+      async function write(data) {
+        if (!writer || !device?.gatt.connected) throw Error('Bluetooth від’єднано.');
+        const bytes = encoder.encode(data);
+        let timer;
+        const timeout = new Promise((_, reject) => {
+          timer = window.setTimeout(() => {
+            const error = Error('Вичерпано час передавання через Bluetooth.');
+            error.name = 'TimeoutError';
+            reject(error);
+          }, 750);
+        });
+        try {
+          const sent = writer.properties.write ? writer.writeValueWithResponse(bytes) : writer.writeValueWithoutResponse(bytes);
+          await Promise.race([sent, timeout]);
+        } finally { window.clearTimeout(timer); }
+      }
+    
+      function queued(data, epoch = controlEpoch) {
+        const linked = device;
+        const task = writeTail.catch(() => {}).then(() => {
+          if (linked !== device || epoch !== controlEpoch) return;
+          return write(typeof data === 'function' ? data() : data);
+        });
+        writeTail = task;
+        return task;
+      }
+    
+      async function connect() {
+        if (!supported || connecting || !activeFolder) return;
+        if (ready) {
+          if (movementActive()) await stop();
+          if (device) closeLink('Bluetooth від’єднано.');
+          return;
+        }
+        const epoch = ++controlEpoch;
+        connecting = true;
+        message = 'Виберіть DX‑BT24 у вікні браузера.';
+        display();
+        let selected = false;
+        try {
+          const selectedDevice = await navigator.bluetooth.requestDevice({
+            filters: [{ services: [serviceId] }, { namePrefix: 'DX-BT24' }, { namePrefix: 'BT24' }],
+            optionalServices: [serviceId],
+          });
+          if (epoch !== controlEpoch) return;
+          device = selectedDevice;
+          selected = true;
+          device.addEventListener('gattserverdisconnected', onDisconnected);
+          message = 'Перевіряємо зв’язок із прошивкою…';
+          display();
+          const gatt = await device.gatt.connect();
+          if (epoch !== controlEpoch) {
+            if (selectedDevice !== device) gatt.disconnect();
+            return;
+          }
+          const service = await gatt.getPrimaryService(serviceId);
+          if (epoch !== controlEpoch) return;
+          const chars = await service.getCharacteristics();
+          if (epoch !== controlEpoch) return;
+          receiver = chars.find(item => item.uuid === notifyId && (item.properties.notify || item.properties.indicate));
+          if (!receiver) throw Error('У модулі не знайдено каналу FFE1 для телеметрії.');
+          receiver.addEventListener('characteristicvaluechanged', onNotification);
+          await receiver.startNotifications();
+          if (epoch !== controlEpoch) return;
+          let hello = null;
+          for (const id of [writeId, notifyId]) {
+            writer = chars.find(item => item.uuid === id && (item.properties.write || item.properties.writeWithoutResponse));
+            if (!writer) continue;
+            try {
+              hello = await exchange(() => write('Q'), record => record.kind === 'hello');
+              if (epoch !== controlEpoch) return;
+              break;
+            } catch (error) {
+              if (epoch !== controlEpoch) return;
+              if (error.name === 'TimeoutError' || !device?.gatt.connected) throw error;
+            }
+          }
+          if (!hello) throw Error(`DX‑BT24 знайдено. Перевірте, чи завантажено скетч MashynkaMap.ino з комплекту ${firmwareRelease}.`);
+          if (!Object.hasOwn(firmwareReleases, hello.version)) {
+            throw Error(`Версія протоколу прошивки — ${hello.version}. Завантажте MashynkaMap.ino з комплекту ${firmwareRelease}.`);
+          }
+          await exchange(() => write('S'), record => record.kind === 'end');
+          if (epoch !== controlEpoch) return;
+          ready = true;
+          supportsLine = hello.version >= 9;
+          supportsLineTiming = hello.version >= 12;
+          supportsLinePacing = hello.version === 13;
+          supportsForwardLineSteering = hello.version >= 15;
+          supportsSignedLineSteering = hello.version >= 19;
+          supportsNicheRecovery = hello.version >= 20;
+          autoFrontClearance = hello.version >= 17 ? [15, 18, 20] : [30, 35, 40];
+          worldGrid.clear();
+          frame = emptyFrame();
+          message = `Під’єднано · ${device.name || 'DX‑BT24'} · прошивка ${firmwareReleases[hello.version]}`;
+        } catch (error) {
+          if (epoch === controlEpoch) closeLink(!selected && error.name === 'NotFoundError' ? 'Вибір модуля скасовано.' : error.message);
+        } finally {
+          if (epoch === controlEpoch) {
+            connecting = false;
+            display();
+          }
+        }
+      }
+    
+      async function stop() {
+        if (ending || !ready) return;
+        const epoch = ++controlEpoch;
+        maintaining = false;
+        if (calibrationActive) calibrationMessage = 'Маневр скасовано. Запустіть його повторно для нового виміру.';
+        calibrationActive = false;
+        releaseAllKeys();
+        ending = true;
+        display();
+        try {
+          await exchange(() => queued('S', epoch), record => record.kind === 'end');
+        } catch (error) {
+          if (epoch === controlEpoch) closeLink(error.message);
+        } finally {
+          if (epoch === controlEpoch) starting = ending = false;
+          display();
+        }
+      }
+    
+      function pulse(urgent = false) {
+        if ((!maintaining && !calibrationActive) || !inLiveMode() || !ready) return;
+        if (holdBusy) {
+          repeatHold ||= urgent;
+          return;
+        }
+        holdBusy = true;
+        lastPulse = performance.now();
+        const epoch = controlEpoch;
+        const linked = device;
+        queued(() => calibrationActive ? 'H' : `H${keyBytes[keys[held]] || 'N'}`, epoch).catch(error => {
+          if (epoch === controlEpoch) closeLink(error.message);
+        }).finally(() => {
+          if (linked !== device) return;
+          holdBusy = false;
+          if (repeatHold) {
+            repeatHold = false;
+            pulse();
+          }
+        });
+      }
+    
+      function switchSource() {
+        pause();
+        const live = inLiveMode();
+        if (live) {
+          demo = { frames, index, outline: get('outline').checked };
+          get('outline').checked = false;
+        } else {
+          if (movementActive()) void stop();
+          ({ frames, index } = demo);
+          get('outline').checked = demo.outline;
+        }
+        for (const id of ['arena-picker', 'outline-picker', 'demo-controls', 'demo-note']) get(id).hidden = live;
+        for (const id of ['live-controls', 'live-note']) get(id).hidden = !live;
+        get('source-badge').textContent = live ? 'Bluetooth LE' : 'Симуляція';
+        if (live) display(); else render();
+      }
+    
+      function newKey(event) {
+        if (!Object.hasOwn(keys, event.key) || runMode === null || runMode === 'line' || !inLiveMode() || !maintaining) return;
+        if (event.target.matches?.('input, select, textarea, [contenteditable]')) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        pressedKeys.add(event.key);
+        held = event.key;
+        pulse(true);
+      }
+    
+      function releaseKey(event) {
+        if (!pressedKeys.delete(event.key)) return;
+        event.preventDefault();
+        held = [...pressedKeys].at(-1) ?? '';
+        pulse(true);
+      }
+
+      async function runCalibration(test) {
+        if (!ready || movementActive() || connecting || ending || folderBusy || !inLiveMode() || document.hidden) return;
+        const rate = fields[test.name].valueAsNumber;
+        const planned = Math.round(1000 * test.target / rate);
+        const duration = planned >= 100 && planned <= 4000 ? planned : test.code === 2 ? 2000 : 1000;
+        const request = `H${speedSelect.value}C${test.code}${String(duration).padStart(4, '0')}`;
+        const epoch = ++controlEpoch;
+        test.elapsed = 0;
+        test.measured.value = '';
+        calibrationActive = true;
+        calibrationMessage = `Пробний маневр триває · ${formatMeasurement(duration / 1000, 3)} с роботи двигунів.`;
+        display();
+        try {
+          const reply = await exchange(() => queued(request, epoch),
+            record => record.kind === 'calibration' && record.test === test.code, duration + 1800);
+          if (epoch !== controlEpoch) return;
+          if (reply.result === 0 && reply.elapsed >= duration) {
+            test.elapsed = reply.elapsed;
+            calibrationMessage = 'Маневр завершено. Введіть виміряне значення й застосуйте його.';
+          } else if (reply.result === 4) {
+            calibrationMessage = 'Спрацював захист від перешкод. Переставте машинку й повторіть проїзд.';
+          } else {
+            calibrationMessage = 'Маневр перервано. Запустіть його повторно для нового виміру.';
+          }
+        } catch (error) {
+          if (epoch === controlEpoch) closeLink(error.message);
+        } finally {
+          if (epoch === controlEpoch) {
+            calibrationActive = false;
+            display();
+          }
+        }
+      }
+
+      function setActiveSpeed(index) {
+        speedSelect.value = String(index + 1);
+        if (index === speedIndex) return;
+        const forwardTest = calibrationTests[2];
+        rememberSpeed();
+        forwardSamples[speedIndex] = { elapsed: forwardTest.elapsed, value: forwardTest.measured.value };
+        speedIndex = index;
+        const sample = forwardSamples[speedIndex];
+        forwardTest.elapsed = sample.elapsed;
+        forwardTest.measured.value = sample.value;
+        setSpeedFields();
+        calibrationMessage = '';
+      }
+
+      function changeSpeed() {
+        if (modeSelect.value === 'line') {
+          setActiveSpeed(0);
+          return;
+        }
+        preferredSpeedIndex = Number(speedSelect.value) - 1;
+        setActiveSpeed(preferredSpeedIndex);
+        saveCalibration();
+        display();
+      }
+
+      for (const test of calibrationTests) {
+        test.button.addEventListener('click', () => runCalibration(test));
+        test.measured.addEventListener('input', () => displayCalibration(movementActive() || ending || folderBusy));
+      }
+      for (const input of Object.values(fields)) {
+        input.addEventListener('change', () => {
+          if (!movementActive() && !ending && !folderBusy && validCalibration(input.valueAsNumber)) saveCalibration();
+          display();
+        });
+      }
+      folderButton.addEventListener('click', chooseCalibrationFolder);
+      startupFolderButton.addEventListener('click', chooseCalibrationFolder);
+      saveButton.addEventListener('click', () => {
+        if (movementActive() || ending || folderBusy || saveButton.disabled) return;
+        rememberSpeed();
+        for (const [index, profile] of speedProfiles.entries()) {
+          const rate = pendingForwardRate(index);
+          if (rate !== null) profile.autoForward = rate;
+        }
+        setSpeedFields();
+        for (const test of calibrationTests.slice(0, 2)) {
+          if (rateChanged(test)) fields[test.name].valueAsNumber = measuredRate(test);
+        }
+        saveCalibration();
+        calibrationMessage = 'Коефіцієнти застосовано. Можна повторити маневри для перевірки.';
+        display();
+      });
+    
+      startButton.addEventListener('click', async () => {
+        if (!ready || !activeFolder || movementActive() || ending || folderBusy || !inLiveMode()) return;
+        const mode = modeSelect.value;
+        if (mode === 'line' && !supportsLine) return;
+        setActiveSpeed(mode === 'line' ? 0 : preferredSpeedIndex);
+        const invalid = Object.values(fields).find(input => !input.checkValidity() || !validCalibration(input.valueAsNumber));
+        if (invalid) { invalid.closest('details').open = true; invalid.reportValidity(); return; }
+        calibration = Object.fromEntries(Object.entries(fields).map(([name, input]) => [name, input.valueAsNumber]));
+        const [command, modeCode] = startModes[mode];
+        const quarterTime = rate => String(clamp(Math.floor(90000 * pivotReferenceEffort / (rate * lineReferenceEfforts[0])),
+          1, 2500)).padStart(4, '0');
+        const searchTiming = mode === 'line' && supportsLineTiming ? `A${quarterTime(calibration.left)}${quarterTime(calibration.right)}` : '';
+        const epoch = ++controlEpoch;
+        starting = true;
+        display();
+        try {
+          await exchange(() => queued(`H${speedSelect.value}${searchTiming}${command}`, epoch),
+                         record => record.kind === 'begin' && record.mode === modeCode);
+          if (epoch === controlEpoch && inLiveMode()) {
+            maintaining = true;
+            startButton.blur();
+            pulse();
+          } else if (epoch === controlEpoch) await stop();
+        } catch (error) {
+          if (epoch === controlEpoch) closeLink(error.message);
+        } finally {
+          if (epoch === controlEpoch) starting = false;
+          display();
+        }
+      });
+      connectButton.addEventListener('click', connect);
+      stopButton.addEventListener('click', stop);
+      modeSelect.addEventListener('change', () => {
+        setActiveSpeed(modeSelect.value === 'line' ? 0 : preferredSpeedIndex);
+        display();
+      });
+      speedSelect.addEventListener('change', changeSpeed);
+      picker.addEventListener('change', switchSource);
+      window.addEventListener('keydown', newKey);
+      window.addEventListener('keyup', releaseKey);
+      window.addEventListener('blur', () => {
+        if (!held) return;
+        releaseAllKeys();
+        pulse(true);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && held) releaseAllKeys();
+        pulse(true);
+      });
+      window.addEventListener('pagehide', () => {
+        // Сторінка може закритися раніше, ніж завершиться запис у BLE.
+        if (device || connecting) closeLink('Bluetooth від’єднано. Під’єднайте машинку знову.');
+      });
+      window.setInterval(() => pulse(), pulseIntervalMs);
+      get('source-picker').hidden = false;
+      useCalibration(defaultCalibration);
+      if (!canPickFolder) fileStatus.textContent = 'Для запису calibration.json відкрийте локальну сторінку в Chrome або Edge.';
+      switchSource();
+      void restoreCalibrationFolder();
+    })();
+  </script>
+</body>
+</html>

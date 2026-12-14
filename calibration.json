@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "left": 207.54716981132074,
+  "right": 209.7902097902098,
+  "reverse": 20,
+  "lineTrack": 14,
+  "lineArcScale": 0.45,
+  "activeSpeed": "low",
+  "speeds": {
+    "low": {
+      "forward": 14,
+      "autoForward": 29.2
+    },
+    "medium": {
+      "forward": 17,
+      "autoForward": 32.853285328532856
+    },
+    "high": {
+      "forward": 20,
+      "autoForward": 40
+    }
+  }
+}
